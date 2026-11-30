@@ -220,8 +220,8 @@ export default function SignUp() {
 
       setTimeout(() => {
         const verifyUrl = redirectPath
-          ? `/verify-email?email=${encodeURIComponent(form.email)}&redirect=${encodeURIComponent(redirectPath)}`
-          : `/verify-email?email=${encodeURIComponent(form.email)}`;
+          ? `/verify?email=${encodeURIComponent(form.email)}&redirect=${encodeURIComponent(redirectPath)}`
+          : `/verify?email=${encodeURIComponent(form.email)}`;
         navigate(verifyUrl);
       }, 900);
     } catch (err) {

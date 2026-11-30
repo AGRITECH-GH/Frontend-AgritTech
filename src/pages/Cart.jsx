@@ -25,6 +25,14 @@ import { useToast } from "@/context/ToastContext";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { logger } from "@/lib/logger";
 
+// The API returns `category` as an object ({ id, name }); older data may
+// store it as a plain string or only provide `categoryName`.
+const getCategoryLabel = (listing) => {
+  const category = listing?.category;
+  if (typeof category === "string") return category;
+  return category?.name || listing?.categoryName || "";
+};
+
 export default function Cart() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -419,8 +427,8 @@ export default function Cart() {
                                   {listing?.name || listing?.title || "Product"}
                                 </h3>
                                 <p className="mt-1 text-xs text-muted">
-                                  {listing?.category
-                                    ? `${listing.category} • `
+                                  {getCategoryLabel(listing)
+                                    ? `${getCategoryLabel(listing)} • `
                                     : ""}
                                   <span className="inline-flex items-center gap-1">
                                     <Truck className="h-3 w-3" />
