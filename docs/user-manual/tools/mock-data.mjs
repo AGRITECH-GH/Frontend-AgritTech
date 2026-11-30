@@ -115,18 +115,12 @@ export const LISTINGS = [
 ];
 export const listingById = (id) => LISTINGS.find((l) => l.id === id);
 
-// The cart shows `listing.category` as text, so pass the name.
-const cartListing = (id) => {
-  const l = listingById(id);
-  return { ...l, category: l.category.name };
-};
-
 // ── Cart ───────────────────────────────────────────────────────────────────
 export const CART = {
   items: [
-    { listingId: "lst-tomato-0001", quantity: 2, listing: cartListing("lst-tomato-0001") },
-    { listingId: "lst-eggs-000007", quantity: 3, listing: cartListing("lst-eggs-000007") },
-    { listingId: "lst-rice-000006", quantity: 2, listing: cartListing("lst-rice-000006") },
+    { listingId: "lst-tomato-0001", quantity: 2, listing: listingById("lst-tomato-0001") },
+    { listingId: "lst-eggs-000007", quantity: 3, listing: listingById("lst-eggs-000007") },
+    { listingId: "lst-rice-000006", quantity: 2, listing: listingById("lst-rice-000006") },
   ],
 };
 
