@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/useAuth";
 import * as chatService from "@/lib/chatService";
+import { logger } from "@/lib/logger";
 
 const timeAgo = (d) => {
   const diff = Math.round((new Date(d) - Date.now()) / 1000);
@@ -101,6 +102,7 @@ export default function Messages() {
 
   const [messages, setMessages] = useState([]);
   const [msgsLoading, setMsgsLoading] = useState(false);
+  const [msgsError, setMsgsError] = useState(null);
   const [activeConv, setActiveConv] = useState(null);
 
   const [text, setText] = useState("");
@@ -131,6 +133,7 @@ export default function Messages() {
       return;
     }
     setMsgsLoading(true);
+    setMsgsError(null);
     chatService
       .getMessages(conversationId)
       .then(({ messages: msgs }) => {
@@ -139,7 +142,10 @@ export default function Messages() {
           conversations.find((c) => c.id === conversationId) ?? null,
         );
       })
-      .catch(() => {})
+      .catch((err) => {
+        logger.error("Failed to load messages:", err);
+        setMsgsError("Couldn't load this conversation. Retrying shortly…");
+      })
       .finally(() => setMsgsLoading(false));
   }, [conversationId, conversations]);
 
@@ -150,8 +156,10 @@ export default function Messages() {
       try {
         const { messages: msgs } = await chatService.getMessages(conversationId);
         setMessages(msgs);
-      } catch {
-        // silently skip failed polls
+        setMsgsError(null);
+      } catch (err) {
+        // The next poll retries; the open conversation keeps its last messages.
+        logger.warn("Message poll failed:", err);
       }
     }, 5000);
     return () => clearInterval(interval);
@@ -163,8 +171,9 @@ export default function Messages() {
       try {
         const data = await chatService.getConversations();
         setConversations(data);
-      } catch {
-        // silently skip failed polls
+      } catch (err) {
+        // The next poll retries; the list keeps its last state.
+        logger.warn("Conversation poll failed:", err);
       }
     }, 10000);
     return () => clearInterval(interval);
@@ -333,6 +342,10 @@ export default function Messages() {
                 <div className="flex justify-center py-8">
                   <Loader2 className="h-6 w-6 animate-spin text-muted" />
                 </div>
+              ) : msgsError ? (
+                <p role="alert" className="text-center text-sm text-red-600 py-8">
+                  {msgsError}
+                </p>
               ) : messages.length === 0 ? (
                 <p className="text-center text-sm text-muted py-8">
                   No messages yet — say hello!

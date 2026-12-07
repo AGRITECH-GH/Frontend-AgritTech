@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import Loader from "@/components/ui/loader";
 import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
+import { logger } from "@/lib/logger";
 
 export default function RoleSetupRequired({ children }) {
   const { user, isAuthenticated } = useAuth();
@@ -27,8 +28,9 @@ export default function RoleSetupRequired({ children }) {
         const status = await authService.getRoleSetupStatus();
         if (!isMounted) return;
         setIsComplete(Boolean(status?.roleSetupComplete));
-      } catch {
+      } catch (err) {
         // Do not block routes on transient API errors.
+        logger.warn("Could not check role setup status:", err);
         if (isMounted) setIsComplete(true);
       } finally {
         if (isMounted) setLoading(false);

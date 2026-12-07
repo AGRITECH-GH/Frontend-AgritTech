@@ -14,6 +14,7 @@ import { useOrders } from "@/hooks/useOrders";
 import { OrderRow } from "@/components/orders/OrderRow";
 import { FarmerOrderTableRow } from "@/components/orders/FarmerOrderTableRow";
 import { normalizeOrder, STATUS_META } from "@/lib/orderUtils";
+import { logger } from "@/lib/logger";
 
 const STATUS_FILTERS = [
   { value: "", label: "All" },
@@ -58,7 +59,9 @@ export default function Orders() {
         setSelectedOrder(
           normalizeOrder(response?.order || response?.data?.order || {}),
         );
-      } catch {
+      } catch (err) {
+        // Fall back to the order from the list, if it is there.
+        logger.warn("Could not load order details:", err);
         if (!active) return;
         setSelectedOrder(null);
       }

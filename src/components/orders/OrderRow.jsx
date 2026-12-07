@@ -11,6 +11,7 @@ import {
   LIFECYCLE,
   ALLOWED_TRANSITIONS,
 } from "@/lib/orderUtils";
+import { logger } from "@/lib/logger";
 
 export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +47,8 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
             response?.paymentStatus ||
             "",
         );
-      } catch {
+      } catch (err) {
+        logger.warn("Could not load payment status:", err);
         if (!active) return;
         setPaymentStatus("");
       } finally {

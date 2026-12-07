@@ -17,6 +17,7 @@ import { transition } from "@/motionConfig";
 import { useAuth } from "@/context/useAuth";
 import { cartService, getGuestCartCount } from "@/lib";
 import VerificationBanner from "@/components/VerificationBanner";
+import { logger } from "@/lib/logger";
 
 const navItems = [
   { label: "Solutions", id: "solutions" },
@@ -79,7 +80,8 @@ const Navbar = ({ minimal = false }) => {
             [];
           setCartCount(Array.isArray(items) ? items.length : 0);
         })
-        .catch(() => {
+        .catch((err) => {
+          logger.warn("Could not load cart count:", err);
           setCartCount(0);
         });
     };

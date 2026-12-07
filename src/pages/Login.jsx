@@ -8,6 +8,7 @@ import { transition } from "@/motionConfig";
 import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
 import { Alert } from "@/components/ui/Alert";
+import { logger } from "@/lib/logger";
 
 /* ─── Google "G" SVG ─── */
 const GoogleIcon = () => (
@@ -149,7 +150,9 @@ export default function Login() {
               if (role === "AGENT") navigate("/agent/dashboard");
               else navigate("/farmer/dashboard");
             })
-            .catch(() => {
+            .catch((err) => {
+              // RoleSetupRequired re-checks on the dashboard route.
+              logger.warn("Could not check role setup status:", err);
               if (role === "AGENT") navigate("/agent/dashboard");
               else navigate("/farmer/dashboard");
             });

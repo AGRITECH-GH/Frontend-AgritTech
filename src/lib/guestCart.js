@@ -1,11 +1,18 @@
+import { logger } from "./logger";
+
 const GUEST_CART_STORAGE_KEY = "guestCartV1";
 const GUEST_CART_CHANGED_EVENT = "guest-cart:changed";
 
-const safeParse = (value) => {
+const EMPTY_CART = { items: [] };
+
+const parseStoredCart = (raw) => {
+  if (!raw) return EMPTY_CART;
   try {
-    return JSON.parse(value);
-  } catch {
-    return null;
+    return JSON.parse(raw);
+  } catch (error) {
+    // Unreadable storage can't be repaired; start the guest cart afresh.
+    logger.warn("Discarding unreadable guest cart:", error);
+    return EMPTY_CART;
   }
 };
 
@@ -40,8 +47,7 @@ const emitGuestCartChanged = () => {
 
 const readGuestCart = () => {
   const raw = localStorage.getItem(GUEST_CART_STORAGE_KEY);
-  const parsed = safeParse(raw);
-  return normalizeCart(parsed || { items: [] });
+  return normalizeCart(parseStoredCart(raw));
 };
 
 const writeGuestCart = (nextCart) => {
