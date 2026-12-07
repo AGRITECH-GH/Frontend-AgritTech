@@ -3,25 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { ArrowRight, FileText, Phone, MapPin, UserCircle2 } from "lucide-react";
 import { authService } from "@/lib";
 import { useAuth } from "@/context/useAuth";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 
-const GHANA_REGIONS = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 const MISSING_FIELD_LABELS = {
   phoneNumber: "Phone number",

@@ -10,25 +10,8 @@ import { transition } from "@/motionConfig";
 import { authService } from "@/lib";
 import { FarmerRegistrationFields } from "@/components/forms/FarmerRegistrationFields";
 import { AgentRegistrationFields } from "@/components/forms/AgentRegistrationFields";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 
-const GHANA_REGIONS = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 /* ─── Google "G" SVG ─── */
 const GoogleIcon = () => (

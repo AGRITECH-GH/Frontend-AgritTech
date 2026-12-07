@@ -1,24 +1,7 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 
-const GHANA_REGIONS = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 const INITIAL_FORM = {
   fullName: "",

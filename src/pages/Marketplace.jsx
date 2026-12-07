@@ -9,26 +9,9 @@ import MarketplaceSkeleton from "@/components/ui/MarketplaceSkeleton";
 import { categoriesService, listingsService } from "@/lib";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { logger } from "@/lib/logger";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 
 
-const GHANA_REGIONS = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 const extractCategories = (response) => {
   if (Array.isArray(response)) return response;
