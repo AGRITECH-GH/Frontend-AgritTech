@@ -7,7 +7,6 @@ import { CLEARED_PROFILE_PHOTO, getInitials, getProfilePhotoUrl } from "@/lib/us
 import StatusMessage from "./StatusMessage";
 
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
-const UPLOAD_MESSAGE_VISIBLE_MS = 3000;
 const PHOTO_RULES = {
   maxFiles: 1,
   maxSizeBytes: MAX_PHOTO_BYTES,
@@ -35,7 +34,6 @@ const ProfilePhotoPicker = ({ user, updateUser }) => {
     const response = await status.run(() => authService.uploadProfilePhoto(file), {
       successMessage: "Profile photo updated successfully.",
       failureMessage: "Failed to upload profile photo.",
-      clearMessageAfterMs: UPLOAD_MESSAGE_VISIBLE_MS,
     });
     if (response?.user) updateUser(response.user);
     event.target.value = "";

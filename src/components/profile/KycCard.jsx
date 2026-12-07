@@ -6,7 +6,12 @@ import SettingsCard from "./SettingsCard";
 import StatusLabel from "./StatusLabel";
 import StatusMessage from "./StatusMessage";
 
-const KYC_STATUS_TONES = { APPROVED: "success", REJECTED: "danger" };
+const KYC_STATUS_DISPLAY = {
+  PENDING: { label: "Pending review", tone: "warning" },
+  APPROVED: { label: "Approved", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "danger" },
+};
+const NOT_SUBMITTED = { label: "Not submitted", tone: "warning" };
 const NO_DOCUMENTS = { nationalId: null, farmRegistration: null, businessCertificate: null };
 
 const KycResubmitForm = ({ updateUser }) => {
@@ -65,14 +70,13 @@ const KycResubmitForm = ({ updateUser }) => {
 /** A farmer's KYC status, with a resubmit form after a rejection. */
 const KycCard = ({ user, updateUser }) => {
   const kycStatus = user?.kycStatus;
+  const display = KYC_STATUS_DISPLAY[kycStatus] || NOT_SUBMITTED;
   return (
     <SettingsCard>
       <div className="flex flex-col gap-3">
         <div>
           <p className="text-sm font-semibold text-gray-900">KYC Verification</p>
-          <StatusLabel tone={KYC_STATUS_TONES[kycStatus] || "warning"}>
-            {kycStatus || "Not submitted"}
-          </StatusLabel>
+          <StatusLabel tone={display.tone}>{display.label}</StatusLabel>
           {kycStatus === "REJECTED" && user?.kycRejectReason && (
             <p className="mt-2 text-sm text-red-600">Reason: {user.kycRejectReason}</p>
           )}

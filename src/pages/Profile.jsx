@@ -69,7 +69,7 @@ export default function Profile() {
 
               <div className="space-y-5">
                 <ChangePasswordForm />
-                <CloseAccountForm onClosed={handleAccountClosed} />
+                <CloseAccountForm email={user?.email} onClosed={handleAccountClosed} />
               </div>
             </div>
           </section>

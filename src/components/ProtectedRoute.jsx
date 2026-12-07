@@ -1,6 +1,7 @@
 import { useAuth } from "@/context/useAuth";
 import { Navigate } from "react-router-dom";
 import Loader from "@/components/ui/loader";
+import { getHomePath } from "@/lib/roleHome";
 
 export default function ProtectedRoute({ children, allowedRoles = [] }) {
   const { isAuthenticated, loading, user } = useAuth();
@@ -14,17 +15,7 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
   if (allowedRoles.length > 0) {
     const currentRole = user?.role;
     if (!currentRole || !allowedRoles.includes(currentRole)) {
-      // Redirect authenticated users to their proper dashboard if role doesn't match route.
-      if (currentRole === "ADMIN") {
-        return <Navigate to="/admin/dashboard" replace />;
-      }
-      if (currentRole === "AGENT") {
-        return <Navigate to="/agent/dashboard" replace />;
-      }
-      if (currentRole === "BUYER") {
-        return <Navigate to="/marketplace" replace />;
-      }
-      return <Navigate to="/farmer/dashboard" replace />;
+      return <Navigate to={getHomePath(currentRole)} replace />;
     }
   }
 

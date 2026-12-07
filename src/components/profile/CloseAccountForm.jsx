@@ -2,19 +2,49 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { authService } from "@/lib";
 import { useActionStatus } from "@/hooks/useActionStatus";
+import { Button } from "@/components/ui/button";
+import ModalDialog from "@/components/ui/ModalDialog";
 import StatusMessage from "./StatusMessage";
 
-/** Deletes the account after the password is confirmed, then calls onClosed. */
-const CloseAccountForm = ({ onClosed }) => {
+const ConfirmCloseAccountDialog = ({ email, onConfirm, onCancel }) => (
+  <ModalDialog
+    id="close-account-modal"
+    role="alertdialog"
+    title="Close your account?"
+    description={`This permanently deletes the FarmBridge account for ${email || "this user"}. You will be signed out, and this can't be undone.`}
+    onDismiss={onCancel}
+  >
+    <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Button type="button" variant="outline" onClick={onCancel} className="w-full" autoFocus>
+        Keep my account
+      </Button>
+      <Button type="button" onClick={onConfirm} className="w-full bg-red-600 hover:bg-red-700">
+        Close account
+      </Button>
+    </div>
+  </ModalDialog>
+);
+
+/**
+ * Deletes the account once the password is given and the farmer confirms
+ * in a dialog, then calls onClosed.
+ */
+const CloseAccountForm = ({ email, onClosed }) => {
   const [password, setPassword] = useState("");
+  const [isConfirming, setIsConfirming] = useState(false);
   const status = useActionStatus();
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
     if (!password) {
       status.fail("Password is required to delete your account.");
       return;
     }
+    setIsConfirming(true);
+  };
+
+  const closeAccount = async () => {
+    setIsConfirming(false);
     const response = await status.run(() => authService.deleteAccount({ password }), {
       successMessage: "Account deleted successfully",
       failureMessage: "Failed to delete account.",
@@ -54,6 +84,13 @@ const CloseAccountForm = ({ onClosed }) => {
         {status.loading ? "Closing..." : "Close account"}
       </button>
       <StatusMessage status={status} />
+      {isConfirming && (
+        <ConfirmCloseAccountDialog
+          email={email}
+          onConfirm={closeAccount}
+          onCancel={() => setIsConfirming(false)}
+        />
+      )}
     </form>
   );
 };

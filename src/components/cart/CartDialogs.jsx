@@ -1,11 +1,12 @@
 import { Button } from "@/components/ui/button";
-import CartDialog from "./CartDialog";
+import ModalDialog from "@/components/ui/ModalDialog";
 
 const CHECKOUT_REDIRECT = "%2Fcheckout";
 
 export const CheckoutAuthDialog = ({ onNavigate, onDismiss }) => (
-  <CartDialog
+  <ModalDialog
     id="auth-modal"
+    onDismiss={onDismiss}
     title="Continue to checkout"
     description="Please log in or create an account to complete your order."
   >
@@ -33,12 +34,14 @@ export const CheckoutAuthDialog = ({ onNavigate, onDismiss }) => (
     >
       Not now
     </button>
-  </CartDialog>
+  </ModalDialog>
 );
 
 export const ClearCartDialog = ({ onConfirm, onCancel }) => (
-  <CartDialog
+  <ModalDialog
     id="clear-cart-modal"
+    role="alertdialog"
+    onDismiss={onCancel}
     title="Clear your cart?"
     description="This will remove all items from your cart."
   >
@@ -54,5 +57,5 @@ export const ClearCartDialog = ({ onConfirm, onCancel }) => (
         Yes, Clear Cart
       </Button>
     </div>
-  </CartDialog>
+  </ModalDialog>
 );

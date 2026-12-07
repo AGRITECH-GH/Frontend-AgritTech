@@ -55,15 +55,17 @@ const FARMER = {
 let updateUser;
 let logout;
 
-const renderProfile = (user = FARMER) => {
+const renderProfile = (user = FARMER, { history = ["/previous", "/profile"] } = {}) => {
     updateUser = vi.fn();
     logout = vi.fn().mockResolvedValue();
     useAuth.mockReturnValue({ user, updateUser, logout });
     return render(
-        <MemoryRouter initialEntries={["/previous", "/profile"]} initialIndex={1}>
+        <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
             <Routes>
                 <Route path="/previous" element={<p>Previous page</p>} />
                 <Route path="/" element={<p>Home page</p>} />
+                <Route path="/farmer/dashboard" element={<p>Farmer dashboard</p>} />
+                <Route path="/marketplace" element={<p>Marketplace</p>} />
                 <Route path="/profile" element={<Profile />} />
             </Routes>
         </MemoryRouter>,
@@ -91,6 +93,14 @@ describe("Profile page: header and navigation", () => {
         await userEvent.click(screen.getByRole("button", { name: "Go back" }));
 
         expect(screen.getByText("Previous page")).toBeInTheDocument();
+    });
+
+    test("opened directly, the close button goes to the user's home instead of leaving the app", async () => {
+        renderProfile({ ...FARMER, role: "BUYER" }, { history: ["/profile"] });
+
+        await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+
+        expect(screen.getByText("Marketplace")).toBeInTheDocument();
     });
 });
 
@@ -128,6 +138,17 @@ describe("Profile page: KYC", () => {
 
         expect(screen.queryByText("KYC Verification")).not.toBeInTheDocument();
         expect(screen.queryByText("Agent support")).not.toBeInTheDocument();
+    });
+
+    test.each([
+        ["APPROVED", "Approved"],
+        ["PENDING", "Pending review"],
+        ["REJECTED", "Rejected"],
+        [undefined, "Not submitted"],
+    ])("KYC status %s reads %s", (kycStatus, label) => {
+        renderProfile({ ...FARMER, kycStatus });
+
+        expect(screen.getByText("KYC Verification").parentElement).toHaveTextContent(`Status: ${label}`);
     });
 
     test("pending documents show a review note and no form", () => {
@@ -404,11 +425,44 @@ describe("Profile page: close account", () => {
         expect(within(form).getByText("Password is required to delete your account.")).toBeInTheDocument();
     });
 
-    test("deletes the account, signs out and goes home", async () => {
+    const confirmDialog = () => screen.getByRole("alertdialog", { name: "Close your account?" });
+
+    test("asks for confirmation, naming the account", async () => {
+        renderProfile();
+
+        await closeAccount("secret123");
+
+        expect(confirmDialog()).toHaveTextContent("ama@example.test");
+        expect(within(confirmDialog()).getByRole("button", { name: "Keep my account" })).toHaveFocus();
+        expect(authService.deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("keeping the account closes the dialog without deleting", async () => {
+        renderProfile();
+        await closeAccount("secret123");
+
+        await userEvent.click(within(confirmDialog()).getByRole("button", { name: "Keep my account" }));
+
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(authService.deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("Escape closes the dialog without deleting", async () => {
+        renderProfile();
+        await closeAccount("secret123");
+
+        await userEvent.keyboard("{Escape}");
+
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(authService.deleteAccount).not.toHaveBeenCalled();
+    });
+
+    test("deletes the account once confirmed, signs out and goes home", async () => {
         authService.deleteAccount.mockResolvedValue({});
         renderProfile();
 
         await closeAccount("secret123");
+        await userEvent.click(within(confirmDialog()).getByRole("button", { name: "Close account" }));
 
         expect(authService.deleteAccount).toHaveBeenCalledWith({ password: "secret123" });
         await waitFor(() => expect(screen.getByText("Home page")).toBeInTheDocument());
@@ -420,6 +474,7 @@ describe("Profile page: close account", () => {
         renderProfile();
 
         const form = await closeAccount("nope");
+        await userEvent.click(within(confirmDialog()).getByRole("button", { name: "Close account" }));
 
         expect(await within(form).findByText("Wrong password")).toBeInTheDocument();
         expect(logout).not.toHaveBeenCalled();
