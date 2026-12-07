@@ -7,19 +7,11 @@ import {
   clearGuestCart,
 } from "@/lib";
 import { useAuth } from "@/context/useAuth";
-
-const getItemPrice = (item) => {
-  const listing = item?.listing || item || {};
-  const raw = Number(listing?.pricePerUnit ?? listing?.price ?? item?.price ?? 0);
-  return Number.isFinite(raw) ? raw : 0;
-};
+import { calculateSubtotal, calculateTax } from "@/lib/cartPricing";
 
 const buildGuestValidation = (items = []) => {
-  const subtotal = items.reduce((sum, item) => {
-    return sum + getItemPrice(item) * Number(item?.quantity || 1);
-  }, 0);
-
-  const total = subtotal + subtotal * 0.05;
+  const subtotal = calculateSubtotal(items);
+  const total = subtotal + calculateTax(subtotal);
 
   return {
     valid: true,
