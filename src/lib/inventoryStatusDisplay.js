@@ -2,7 +2,6 @@
 const STATUS_DISPLAY = {
   active: { label: "Active", badge: "bg-green-100 text-green-700", bar: "bg-green-500" },
   low: { label: "Low Stock", badge: "bg-orange-100 text-orange-700", bar: "bg-orange-500" },
-  critical: { label: "Critical", badge: "bg-red-100 text-red-700", bar: "bg-red-500" },
   outofstock: { label: "Out of Stock", badge: "bg-gray-100 text-gray-700", bar: "bg-gray-300" },
   draft: { label: "Draft", badge: "bg-amber-100 text-amber-700", bar: "bg-amber-400" },
 };

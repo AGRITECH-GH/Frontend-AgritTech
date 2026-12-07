@@ -6,8 +6,6 @@ const InventorySummary = ({ stats }) => (
       label="Total Value"
       value={`₵${stats.totalValue}`}
       icon="dollar"
-      trend="+2.5%"
-      trendType="positive"
     />
     <StatCard
       label="Items Low in Stock"
@@ -17,11 +15,11 @@ const InventorySummary = ({ stats }) => (
       trendType="warning"
     />
     <StatCard
-      label="Restock Orders Pending"
-      value={stats.restockPending.toString()}
+      label="Out of Stock"
+      value={stats.outOfStockCount.toString()}
       icon="repeat"
-      trend="In progress"
-      trendType="neutral"
+      trend="Not available to buyers"
+      trendType="negative"
     />
   </div>
 );

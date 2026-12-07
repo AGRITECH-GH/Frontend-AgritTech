@@ -13,8 +13,6 @@ import { logger } from "@/lib/logger";
 export const INVENTORY_PAGE_SIZE = 10;
 const LISTINGS_FETCH_LIMIT = 100;
 const MAX_IMAGES_PER_UPLOAD = 5;
-// Shown on the Add Product page; not yet backed by data.
-const ORGANIC_PERCENTAGE = 82;
 
 const ALL_TAB = "all";
 const TAB_DEFINITIONS = [
@@ -85,9 +83,9 @@ export const useInventory = () => {
     return {
       totalValue: totalValue.toFixed(2),
       lowStockCount: countByStatus(products, "low"),
-      restockPending: countByStatus(products, "critical"),
+      outOfStockCount: countByStatus(products, "outofstock"),
+      draftCount: countByStatus(products, "draft"),
       totalItems: products.length,
-      organicPercentage: ORGANIC_PERCENTAGE,
     };
   }, [products]);
 

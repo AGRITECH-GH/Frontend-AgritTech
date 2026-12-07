@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useInventory } from "@/hooks/useInventory";
-import { PRODUCT_UNITS } from "@/lib/inventoryProducts";
+import { PRODUCT_UNITS, formatCompactCedis } from "@/lib/inventoryProducts";
 import { listingsService, categoriesService } from "@/lib";
 import { validateImageFiles } from "@/lib/utils";
 import StatCard from "@/components/dashboard/StatCard";
@@ -768,13 +768,13 @@ const AddProduct = () => {
             icon="tag"
           />
           <StatCard
-            label="Organic %"
-            value={`${stats.organicPercentage}%`}
-            icon="repeat"
+            label="Drafts"
+            value={stats.draftCount.toString()}
+            icon="clock"
           />
           <StatCard
             label="Est. Value"
-            value={`₵${(parseFloat(stats.totalValue) / 1000).toFixed(1)}k`}
+            value={formatCompactCedis(stats.totalValue)}
             icon="dollar"
           />
         </div>

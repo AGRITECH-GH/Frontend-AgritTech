@@ -49,3 +49,38 @@ describe("useInventory uploadProductImages", () => {
         await expect(result.current.uploadProductImages("p1", [anyImage()])).resolves.toEqual(["a.jpg"]);
     });
 });
+
+describe("useInventory stats", () => {
+    const listing = (id, overrides) => ({
+        id,
+        title: id,
+        ownerId: "farmer-1",
+        status: "ACTIVE",
+        quantity: 100,
+        quantityAvailable: 50,
+        pricePerUnit: 2,
+        ...overrides,
+    });
+
+    test("counts low, out-of-stock and draft products from the farmer's listings", async () => {
+        listingsService.getListings.mockResolvedValue({
+            listings: [
+                listing("in-stock-1"),
+                listing("low-1", { quantityAvailable: 10 }),
+                listing("empty-1", { quantityAvailable: 0 }),
+                listing("empty-2", { quantityAvailable: 0 }),
+                listing("draft-1", { status: "PAUSED" }),
+            ],
+        });
+
+        const { result } = await renderLoadedHook();
+
+        expect(result.current.stats).toMatchObject({
+            totalItems: 5,
+            lowStockCount: 1,
+            outOfStockCount: 2,
+            draftCount: 1,
+            totalValue: "220.00",
+        });
+    });
+});

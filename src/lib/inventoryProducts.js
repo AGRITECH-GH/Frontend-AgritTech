@@ -112,3 +112,11 @@ export const toListingUpdate = (formValues) => ({
     status: formValues.status === "inactive" ? "PAUSED" : "ACTIVE",
   }),
 });
+
+const THOUSAND = 1000;
+
+/** Cedis, shortened to thousands from ₵1,000 up: ₵450.00, ₵12.5k. */
+export const formatCompactCedis = (value) => {
+  const amount = Number(value) || 0;
+  return amount >= THOUSAND ? `₵${(amount / THOUSAND).toFixed(1)}k` : `₵${amount.toFixed(2)}`;
+};

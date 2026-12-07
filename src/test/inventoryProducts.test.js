@@ -8,6 +8,7 @@ import {
     toEditableProduct,
     toListingUpdate,
     getStockPercent,
+    formatCompactCedis,
 } from "@/lib/inventoryProducts";
 
 describe("deriveStockStatus", () => {
@@ -104,5 +105,17 @@ describe("getStockPercent", () => {
 
     test("treats a missing listed quantity as one", () => {
         expect(getStockPercent({ stockLevel: 0, maxStock: 0 })).toBe(0);
+    });
+});
+
+describe("formatCompactCedis", () => {
+    test.each([
+        [450, "₵450.00"],
+        ["999.5", "₵999.50"],
+        [1000, "₵1.0k"],
+        ["12500.00", "₵12.5k"],
+        [undefined, "₵0.00"],
+    ])("formats %s as %s", (value, expected) => {
+        expect(formatCompactCedis(value)).toBe(expected);
     });
 });
