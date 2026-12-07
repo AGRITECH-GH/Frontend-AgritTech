@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useInventory, PRODUCT_UNITS } from "@/hooks/useInventory";
+import { useInventory } from "@/hooks/useInventory";
+import { PRODUCT_UNITS } from "@/lib/inventoryProducts";
 import { listingsService, categoriesService } from "@/lib";
 import { validateImageFiles } from "@/lib/utils";
 import StatCard from "@/components/dashboard/StatCard";

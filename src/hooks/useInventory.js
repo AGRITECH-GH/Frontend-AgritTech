@@ -1,87 +1,39 @@
 import { useState, useMemo, useEffect } from "react";
 import { listingsService } from "@/lib";
 import { useAuth } from "@/context/useAuth";
-import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { validateImageFiles } from "@/lib/utils";
-import { getIdentifier } from "@/lib/dashboardUtils";
+import { getIdentifier, isOwnedByUser } from "@/lib/dashboardUtils";
+import {
+  toInventoryProduct,
+  applyProductUpdate,
+  deriveStockStatus,
+} from "@/lib/inventoryProducts";
 import { logger } from "@/lib/logger";
 
-const isOwnedByUser = (listing, userId) => {
-  if (!listing || !userId) return false;
+export const INVENTORY_PAGE_SIZE = 10;
+const LISTINGS_FETCH_LIMIT = 100;
+const MAX_IMAGES_PER_UPLOAD = 5;
+// Shown on the Add Product page; not yet backed by data.
+const ORGANIC_PERCENTAGE = 82;
 
-  const ownerId =
-    getIdentifier(listing.owner) ||
-    listing.ownerId ||
-    listing.farmerId ||
-    listing.sellerId ||
-    getIdentifier(listing.seller) ||
-    getIdentifier(listing.farmer) ||
-    null;
-
-  return ownerId === userId;
-};
-
-// Categories
-export const PRODUCT_CATEGORIES = [
-  "Root Veggie",
-  "Vegetable",
-  "Fruit",
-  "Leafy Green",
-  "Pantry",
-  "Dairy",
-  "Livestock",
+const ALL_TAB = "all";
+const TAB_DEFINITIONS = [
+  { id: ALL_TAB, label: "All Products" },
+  { id: "active", label: "Active" },
+  { id: "low", label: "Low Stock" },
+  { id: "outofstock", label: "Out of Stock" },
+  { id: "draft", label: "Drafts" },
 ];
 
-// Units of measurement
-export const PRODUCT_UNITS = ["KG", "BAG", "CRATE", "PIECE", "LITRE", "BUNDLE"];
+const matchesTab = (product, tabId) => tabId === ALL_TAB || product.status === tabId;
 
-// Stock below this share of the listed quantity counts as low.
-const LOW_STOCK_RATIO = 0.2;
-
-const deriveStockStatus = (stockLevel, maxStock) => {
-  if (!Number.isFinite(stockLevel) || stockLevel <= 0) return "outofstock";
-  if (Number.isFinite(maxStock) && maxStock > 0 && stockLevel < maxStock * LOW_STOCK_RATIO) {
-    return "low";
-  }
-  return "active";
-};
-
-// The listing's own status wins over stock: PAUSED listings are drafts.
-const statusFromListingStatus = (listingStatus, stockLevel, maxStock) => {
-  const rawStatus = String(listingStatus || "").toUpperCase();
-  if (rawStatus === "PAUSED") return "draft";
-  if (rawStatus === "SOLD") return "outofstock";
-  return deriveStockStatus(stockLevel, maxStock);
-};
-
-const deriveInventoryStatus = (listing) => {
-  if (!listing) return "active";
-  return statusFromListingStatus(
-    listing.status,
-    Number.parseFloat(listing.quantityAvailable ?? 0),
-    Number.parseFloat(listing.quantity ?? 0),
-  );
-};
-
-const applyProductUpdate = (product, update) => {
-  const updated = {
-    ...product,
-    ...(update.title !== undefined && { name: update.title }),
-    ...(update.pricePerUnit !== undefined && { price: update.pricePerUnit }),
-    ...(update.quantityAvailable !== undefined && { stockLevel: update.quantityAvailable }),
-    ...(update.minimumOrderQty !== undefined && { minimumOrderQty: update.minimumOrderQty }),
-    ...(update.negotiable !== undefined && { negotiable: Boolean(update.negotiable) }),
-    ...(update.unit !== undefined && { unit: update.unit }),
-  };
-  const status =
-    update.status === undefined && product.status === "draft"
-      ? "draft"
-      : statusFromListingStatus(update.status, updated.stockLevel, updated.maxStock);
-  return { ...updated, status };
-};
+const countByStatus = (products, status) =>
+  products.filter((p) => p.status === status).length;
 
 /**
- * useInventory – manage product inventory data, filtering, and pagination
+ * useInventory – the farmer's own listings as inventory rows, with tab
+ * filtering, pagination, summary stats and write operations. Write
+ * operations reject on failure.
  */
 export const useInventory = () => {
   const { user } = useAuth();
@@ -89,12 +41,9 @@ export const useInventory = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [tabFilter, setTabFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [tabFilter, setTabFilter] = useState(ALL_TAB);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
 
-  // Fetch listings from API
   useEffect(() => {
     if (!user) return;
 
@@ -102,28 +51,15 @@ export const useInventory = () => {
       setLoading(true);
       try {
         const res = await listingsService.getListings({
-          limit: 100,
+          limit: LISTINGS_FETCH_LIMIT,
           ownerId: currentUserId,
           mine: true,
         });
-        const listings = (res.listings || [])
-          .filter((listing) => isOwnedByUser(listing, currentUserId))
-          .map((listing) => ({
-            id: listing.id,
-            name: listing.title,
-            sku: listing.id.slice(0, 8),
-            image: "📦",
-            imageUrl: getPrimaryListingImageUrl(listing),
-            category: listing.category?.name || "General",
-            stockLevel: parseFloat(listing.quantityAvailable) || 0,
-            maxStock: parseFloat(listing.quantity) || 0,
-            minimumOrderQty: parseFloat(listing.minimumOrderQty) || 0,
-            negotiable: Boolean(listing.negotiable),
-            price: parseFloat(listing.pricePerUnit) || 0,
-            unit: listing.unit || "KG",
-            status: deriveInventoryStatus(listing),
-          }));
-        setProducts(listings);
+        setProducts(
+          (res.listings || [])
+            .filter((listing) => isOwnedByUser(listing, currentUserId))
+            .map(toInventoryProduct),
+        );
       } catch (err) {
         logger.error("Failed to fetch listings:", err);
         setError(err.message);
@@ -135,87 +71,35 @@ export const useInventory = () => {
     fetchListings();
   }, [user, currentUserId]);
 
-  // Filter products based on tab and search
-  const filteredProducts = useMemo(() => {
-    let result = products;
-
-    // Apply tab filter
-    if (tabFilter === "active") {
-      result = result.filter((p) => p.status === "active");
-    } else if (tabFilter === "low") {
-      result = result.filter((p) => p.status === "low");
-    } else if (tabFilter === "outofstock") {
-      result = result.filter((p) => p.status === "outofstock");
-    } else if (tabFilter === "draft") {
-      result = result.filter((p) => p.status === "draft");
-    }
-
-    // Apply search filter
-    if (searchQuery) {
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.category.toLowerCase().includes(searchQuery.toLowerCase()),
-      );
-    }
-
-    return result;
-  }, [products, tabFilter, searchQuery]);
-
-  // Calculate pagination
-  const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
-  const startIdx = (currentPage - 1) * itemsPerPage;
-  const paginatedProducts = filteredProducts.slice(
-    startIdx,
-    startIdx + itemsPerPage,
+  const filteredProducts = useMemo(
+    () => products.filter((p) => matchesTab(p, tabFilter)),
+    [products, tabFilter],
   );
 
-  // Calculate stats
-  const stats = useMemo(() => {
-    const totalValue = products.reduce(
-      (sum, p) => sum + p.price * p.stockLevel,
-      0,
-    );
-    const lowStockCount = products.filter((p) => p.status === "low").length;
-    const restockPending = products.filter(
-      (p) => p.status === "critical",
-    ).length;
-    const totalItems = products.length;
+  const totalPages = Math.ceil(filteredProducts.length / INVENTORY_PAGE_SIZE);
+  const startIdx = (currentPage - 1) * INVENTORY_PAGE_SIZE;
+  const paginatedProducts = filteredProducts.slice(startIdx, startIdx + INVENTORY_PAGE_SIZE);
 
+  const stats = useMemo(() => {
+    const totalValue = products.reduce((sum, p) => sum + p.price * p.stockLevel, 0);
     return {
       totalValue: totalValue.toFixed(2),
-      lowStockCount,
-      restockPending,
-      totalItems,
-      organicPercentage: 82,
+      lowStockCount: countByStatus(products, "low"),
+      restockPending: countByStatus(products, "critical"),
+      totalItems: products.length,
+      organicPercentage: ORGANIC_PERCENTAGE,
     };
   }, [products]);
 
-  // Tab data
-  const tabs = [
-    { id: "all", label: "All Products", count: products.length },
-    {
-      id: "active",
-      label: "Active",
-      count: products.filter((p) => p.status === "active").length,
-    },
-    {
-      id: "low",
-      label: "Low Stock",
-      count: products.filter((p) => p.status === "low").length,
-    },
-    {
-      id: "outofstock",
-      label: "Out of Stock",
-      count: products.filter((p) => p.status === "outofstock").length,
-    },
-    {
-      id: "draft",
-      label: "Drafts",
-      count: products.filter((p) => p.status === "draft").length,
-    },
-  ];
+  const tabs = TAB_DEFINITIONS.map((tab) => ({
+    ...tab,
+    count: products.filter((p) => matchesTab(p, tab.id)).length,
+  }));
+
+  const selectTab = (tabId) => {
+    setTabFilter(tabId);
+    setCurrentPage(1);
+  };
 
   const updateProduct = async (productId, updateData) => {
     await listingsService.updateListing(productId, updateData);
@@ -234,9 +118,11 @@ export const useInventory = () => {
       throw new Error("No files selected.");
     }
 
-    const { isValid, error } = validateImageFiles(files, { maxFiles: 5 });
+    const { isValid, error: validationError } = validateImageFiles(files, {
+      maxFiles: MAX_IMAGES_PER_UPLOAD,
+    });
     if (!isValid) {
-      throw new Error(error);
+      throw new Error(validationError);
     }
 
     const response = await listingsService.uploadListingImages(productId, files);
@@ -260,9 +146,7 @@ export const useInventory = () => {
     paginatedProducts,
     tabs,
     tabFilter,
-    setTabFilter,
-    searchQuery,
-    setSearchQuery,
+    selectTab,
     currentPage,
     setCurrentPage,
     totalPages,
