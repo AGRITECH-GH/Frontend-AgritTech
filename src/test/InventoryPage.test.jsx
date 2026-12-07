@@ -202,4 +202,37 @@ describe("Inventory page", () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Missing images"));
         expect(rowFor("Beans")).toHaveTextContent("Draft");
     });
+
+    const editStock = async (productName, stock) => {
+        await userEvent.click(within(rowFor(productName)).getByLabelText("Edit product"));
+        const stockInput = await waitFor(() => {
+            const input = document.querySelector('input[name="quantityAvailable"]');
+            expect(input).not.toBeNull();
+            return input;
+        });
+        await userEvent.clear(stockInput);
+        await userEvent.type(stockInput, String(stock));
+        await userEvent.click(screen.getByRole("button", { name: /save/i }));
+        await waitFor(() => expect(document.querySelector('input[name="quantityAvailable"]')).toBeNull());
+    };
+
+    test("setting stock to zero shows the product as out of stock", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
+        await renderInventory();
+
+        await editStock("Maize", 0);
+
+        expect(rowFor("Maize")).toHaveTextContent("Out of Stock");
+        expect(rowFor("Maize")).toHaveTextContent("0% full");
+    });
+
+    test("lowering stock below a fifth shows the product as low stock", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
+        await renderInventory();
+
+        await editStock("Maize", 5);
+
+        expect(rowFor("Maize")).toHaveTextContent("Low Stock");
+        expect(rowFor("Maize")).toHaveTextContent("5% full");
+    });
 });

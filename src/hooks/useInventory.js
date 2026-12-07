@@ -35,25 +35,49 @@ export const PRODUCT_CATEGORIES = [
 // Units of measurement
 export const PRODUCT_UNITS = ["KG", "BAG", "CRATE", "PIECE", "LITRE", "BUNDLE"];
 
-const deriveInventoryStatus = (listing) => {
-  if (!listing) return "active";
+// Stock below this share of the listed quantity counts as low.
+const LOW_STOCK_RATIO = 0.2;
 
-  const rawStatus = String(listing.status || "").toUpperCase();
+const deriveStockStatus = (stockLevel, maxStock) => {
+  if (!Number.isFinite(stockLevel) || stockLevel <= 0) return "outofstock";
+  if (Number.isFinite(maxStock) && maxStock > 0 && stockLevel < maxStock * LOW_STOCK_RATIO) {
+    return "low";
+  }
+  return "active";
+};
+
+// The listing's own status wins over stock: PAUSED listings are drafts.
+const statusFromListingStatus = (listingStatus, stockLevel, maxStock) => {
+  const rawStatus = String(listingStatus || "").toUpperCase();
   if (rawStatus === "PAUSED") return "draft";
   if (rawStatus === "SOLD") return "outofstock";
+  return deriveStockStatus(stockLevel, maxStock);
+};
 
-  const quantityAvailable = Number.parseFloat(listing.quantityAvailable ?? 0);
-  const quantity = Number.parseFloat(listing.quantity ?? 0);
+const deriveInventoryStatus = (listing) => {
+  if (!listing) return "active";
+  return statusFromListingStatus(
+    listing.status,
+    Number.parseFloat(listing.quantityAvailable ?? 0),
+    Number.parseFloat(listing.quantity ?? 0),
+  );
+};
 
-  if (!Number.isFinite(quantityAvailable) || quantityAvailable <= 0) {
-    return "outofstock";
-  }
-
-  if (Number.isFinite(quantity) && quantity > 0) {
-    if (quantityAvailable < quantity * 0.2) return "low";
-  }
-
-  return "active";
+const applyProductUpdate = (product, update) => {
+  const updated = {
+    ...product,
+    ...(update.title !== undefined && { name: update.title }),
+    ...(update.pricePerUnit !== undefined && { price: update.pricePerUnit }),
+    ...(update.quantityAvailable !== undefined && { stockLevel: update.quantityAvailable }),
+    ...(update.minimumOrderQty !== undefined && { minimumOrderQty: update.minimumOrderQty }),
+    ...(update.negotiable !== undefined && { negotiable: Boolean(update.negotiable) }),
+    ...(update.unit !== undefined && { unit: update.unit }),
+  };
+  const status =
+    update.status === undefined && product.status === "draft"
+      ? "draft"
+      : statusFromListingStatus(update.status, updated.stockLevel, updated.maxStock);
+  return { ...updated, status };
 };
 
 /**
@@ -195,39 +219,9 @@ export const useInventory = () => {
 
   const updateProduct = async (productId, updateData) => {
     await listingsService.updateListing(productId, updateData);
-
-      // Update local state
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id === productId) {
-            return {
-              ...p,
-              ...(updateData.title && { name: updateData.title }),
-              ...(updateData.pricePerUnit && {
-                price: updateData.pricePerUnit,
-              }),
-              ...(updateData.quantityAvailable && {
-                stockLevel: updateData.quantityAvailable,
-              }),
-              ...(updateData.minimumOrderQty !== undefined && {
-                minimumOrderQty: updateData.minimumOrderQty,
-              }),
-              ...(updateData.negotiable !== undefined && {
-                negotiable: Boolean(updateData.negotiable),
-              }),
-              ...(updateData.status && {
-                status:
-                  updateData.status === "SOLD"
-                    ? "outofstock"
-                    : updateData.status === "PAUSED"
-                      ? "draft"
-                      : "active",
-              }),
-            };
-          }
-          return p;
-        }),
-      );
+    setProducts((prev) =>
+      prev.map((p) => (p.id === productId ? applyProductUpdate(p, updateData) : p)),
+    );
   };
 
   const deleteProduct = async (productId) => {
@@ -251,24 +245,13 @@ export const useInventory = () => {
 
   const publishProduct = async (productId) => {
     await listingsService.publishDraft(productId);
-
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id !== productId) return p;
-
-          const nextStatus =
-            p.stockLevel <= 0
-              ? "outofstock"
-              : p.maxStock > 0 && p.stockLevel < p.maxStock * 0.2
-                ? "low"
-                : "active";
-
-          return {
-            ...p,
-            status: nextStatus,
-          };
-        }),
-      );
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId
+          ? { ...p, status: deriveStockStatus(p.stockLevel, p.maxStock) }
+          : p,
+      ),
+    );
   };
 
   return {
