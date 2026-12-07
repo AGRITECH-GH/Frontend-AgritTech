@@ -9,8 +9,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowRight,
-  Ticket,
-  Gift,
   Truck,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";

@@ -103,7 +103,6 @@ const Ledger = () => {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
-          totalFiltered={totalFiltered}
         />
 
         {/* ── Total filtered period ── */}

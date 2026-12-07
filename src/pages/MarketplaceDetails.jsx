@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronRight,
   MessageCircle,
   ShoppingCart,
-  RefreshCw,
   MapPin,
   CheckCircle2,
   Gift,
   Eye,
   Shield,
-  X,
   DollarSign,
   Loader2,
 } from "lucide-react";

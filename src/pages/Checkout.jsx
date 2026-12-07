@@ -6,7 +6,6 @@ import {
   MapPin,
   CreditCard,
   FileText,
-  CheckCircle2,
   AlertCircle,
   ArrowRight,
 } from "lucide-react";

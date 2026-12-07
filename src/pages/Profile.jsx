@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  User,
   Mail,
-  Phone,
-  MapPin,
-  FileText,
   KeyRound,
   AlertCircle,
   CheckCircle2,
@@ -14,7 +10,6 @@ import {
   Eye,
   EyeOff,
   X,
-  Camera,
   UserRoundPlus,
 } from "lucide-react";
 import logo from "@/assets/logo.svg";

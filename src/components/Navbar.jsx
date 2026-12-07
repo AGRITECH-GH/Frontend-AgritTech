@@ -45,7 +45,6 @@ const Navbar = ({ minimal = false }) => {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isLight, setIsLight] = useState(false);
 
   // Marketplace-specific state
   const [search, setSearch] = useState(() => {
@@ -118,38 +117,6 @@ const Navbar = ({ minimal = false }) => {
     onScroll();
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
-  }, [minimal]);
-
-  // Landing page: switch logo color over light sections
-  useEffect(() => {
-    if (minimal) return;
-    const lightSections = ["solutions", "innovation"];
-    const navHeight = 80;
-    const observers = lightSections.map((id) => {
-      const el = document.getElementById(id);
-      if (!el) return null;
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) setIsLight(true);
-          else {
-            const anyLight = lightSections.some((sid) => {
-              const s = document.getElementById(sid);
-              if (!s) return false;
-              const rect = s.getBoundingClientRect();
-              return rect.top < navHeight && rect.bottom > 0;
-            });
-            setIsLight(anyLight);
-          }
-        },
-        {
-          rootMargin: `-0px 0px -${window.innerHeight - navHeight}px 0px`,
-          threshold: 0,
-        },
-      );
-      observer.observe(el);
-      return observer;
-    });
-    return () => observers.forEach((o) => o?.disconnect());
   }, [minimal]);
 
   const handleNavClick = (id) => {

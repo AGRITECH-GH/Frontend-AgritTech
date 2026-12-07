@@ -1,12 +1,13 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import {
-  authService,
-  api,
-  cartService,
-  getGuestCart,
-  clearGuestCart,
-} from "@/lib";
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
+import { authService, cartService, getGuestCart, clearGuestCart } from "@/lib";
 import {
   setAccessToken,
   clearAccessToken,

@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { getPrimaryListingImageUrl, listingsService } from "@/lib";
 import AdminLayout from "@/components/admin/AdminLayout";
-import Skeleton from "@/components/ui/skeleton";
 import { logger } from "@/lib/logger";
 
 import AdminListingsSkeleton from "@/components/admin/AdminListingsSkeleton";

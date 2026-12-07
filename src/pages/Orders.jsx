@@ -1,35 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  ShoppingBag,
-  ChevronRight,
-  Package,
-  AlertCircle,
-  CheckCircle2,
-  X,
-} from "lucide-react";
+import { motion } from "framer-motion";
+import { ShoppingBag, ChevronRight, AlertCircle, CheckCircle2, X } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import Skeleton from "@/components/ui/skeleton";
-import { OrdersFarmerSkeleton } from "@/components/ui/OrdersSkeleton";
 import { paymentsService } from "@/lib";
 import { transition } from "@/motionConfig";
 import { useAuth } from "@/context/AuthContext";
 import { useOrders } from "@/hooks/useOrders";
 import { OrderRow } from "@/components/orders/OrderRow";
 import { FarmerOrderTableRow } from "@/components/orders/FarmerOrderTableRow";
-import {
-  getStatusMeta,
-  formatDate,
-  formatCurrency,
-  normalizeOrder,
-  LIFECYCLE,
-  ALLOWED_TRANSITIONS,
-  STATUS_META,
-} from "@/lib/orderUtils";
+import { normalizeOrder, STATUS_META } from "@/lib/orderUtils";
 
 const STATUS_FILTERS = [
   { value: "", label: "All" },

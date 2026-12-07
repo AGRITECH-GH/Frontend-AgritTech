@@ -55,27 +55,8 @@ const statusConfig = {
   },
 };
 
-const ItemBox = ({ label, emoji, name, strikethrough = false }) => (
-  <div className="flex flex-col items-center gap-1 text-center">
-    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface text-2xl">
-      {emoji}
-    </div>
-    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
-      {label}
-    </p>
-    <p
-      className={`text-sm font-semibold text-foreground ${
-        strikethrough ? "line-through text-muted" : ""
-      }`}
-    >
-      {name}
-    </p>
-  </div>
-);
-
 const ProposalCard = ({ proposal, updating = false, onStatusChange }) => {
   const {
-    id,
     status,
     requesterName,
     requesterAvatar,

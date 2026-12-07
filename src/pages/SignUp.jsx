@@ -4,17 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
-import {
-  User,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Sprout,
-  Handshake,
-  ShoppingBasket,
-  ArrowRight,
-} from "lucide-react";
+import { User, Mail, Lock, Eye, EyeOff, Sprout, Handshake, ShoppingBasket } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
 import { authService } from "@/lib";
