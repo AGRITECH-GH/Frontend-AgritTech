@@ -43,6 +43,10 @@ App runs on Vite default dev port unless overridden.
 - npm run test:watch: Run Vitest in watch mode
 - npm run test:ui: Run Vitest UI
 
+## Continuous Integration
+
+.github/workflows/ci.yml runs lint, unit tests and the production build on every push and pull request.
+
 ## High-Level Architecture
 
 - src/App.jsx: Route map, role-protected sections, lazy page loading
