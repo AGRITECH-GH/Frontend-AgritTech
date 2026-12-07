@@ -193,10 +193,8 @@ export const useInventory = () => {
     },
   ];
 
-  // Update product listing
   const updateProduct = async (productId, updateData) => {
-    try {
-      await listingsService.updateListing(productId, updateData);
+    await listingsService.updateListing(productId, updateData);
 
       // Update local state
       setProducts((prev) =>
@@ -230,55 +228,29 @@ export const useInventory = () => {
           return p;
         }),
       );
-
-      return { success: true };
-    } catch (err) {
-      logger.error("Failed to update product:", err);
-      return { success: false, error: err.message };
-    }
   };
 
-  // Delete product listing
   const deleteProduct = async (productId) => {
-    try {
-      await listingsService.deleteListing(productId);
-
-      // Update local state
-      setProducts((prev) => prev.filter((p) => p.id !== productId));
-
-      return { success: true };
-    } catch (err) {
-      logger.error("Failed to delete product:", err);
-      return { success: false, error: err.message };
-    }
+    await listingsService.deleteListing(productId);
+    setProducts((prev) => prev.filter((p) => p.id !== productId));
   };
 
-  // Upload images for product
   const uploadProductImages = async (productId, files) => {
     if (!files || files.length === 0) {
-      return { success: false, error: "No files selected." };
+      throw new Error("No files selected.");
     }
 
     const { isValid, error } = validateImageFiles(files, { maxFiles: 5 });
     if (!isValid) {
-      return { success: false, error };
+      throw new Error(error);
     }
 
-    try {
-      const response = await listingsService.uploadListingImages(
-        productId,
-        files,
-      );
-      return { success: true, images: response.images };
-    } catch (err) {
-      logger.error("Failed to upload images:", err);
-      return { success: false, error: err.message };
-    }
+    const response = await listingsService.uploadListingImages(productId, files);
+    return response.images;
   };
 
   const publishProduct = async (productId) => {
-    try {
-      await listingsService.publishDraft(productId);
+    await listingsService.publishDraft(productId);
 
       setProducts((prev) =>
         prev.map((p) => {
@@ -297,12 +269,6 @@ export const useInventory = () => {
           };
         }),
       );
-
-      return { success: true };
-    } catch (err) {
-      logger.error("Failed to publish draft:", err);
-      return { success: false, error: err.message };
-    }
   };
 
   return {

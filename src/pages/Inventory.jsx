@@ -181,11 +181,13 @@ const Inventory = () => {
 
   const handlePublishDraft = async (productId) => {
     setPublishingProductId(productId);
-    const result = await publishProduct(productId);
-    setPublishingProductId("");
-
-    if (!result.success) {
-      toast.error(result.error || "Failed to publish draft. Please try again.");
+    try {
+      await publishProduct(productId);
+    } catch (error) {
+      logger.error("Failed to publish draft:", error);
+      toast.error(error?.message || "Failed to publish draft. Please try again.");
+    } finally {
+      setPublishingProductId("");
     }
   };
 

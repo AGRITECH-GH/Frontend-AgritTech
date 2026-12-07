@@ -168,4 +168,38 @@ describe("Inventory page", () => {
         expect(listingsService.publishDraft).toHaveBeenCalledWith("beans-0001");
         await waitFor(() => expect(rowFor("Beans")).toHaveTextContent("Active"));
     });
+
+    test("a failed save keeps the editor open and shows the error", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
+        listingsService.updateListing.mockRejectedValue(new Error("Price too high"));
+        await renderInventory();
+
+        await userEvent.click(within(rowFor("Maize")).getByLabelText("Edit product"));
+        await screen.findByDisplayValue("Maize");
+        await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+        expect(await screen.findByText("Price too high")).toBeInTheDocument();
+        expect(screen.getByDisplayValue("Maize")).toBeInTheDocument();
+    });
+
+    test("a failed delete keeps the product and tells the farmer", async () => {
+        listingsService.deleteListing.mockRejectedValue(new Error("Server error"));
+        await renderInventory();
+
+        await userEvent.click(within(rowFor("Maize")).getByLabelText("Delete product"));
+        await userEvent.click(within(rowFor("Maize")).getByText("Confirm"));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to delete product. Please try again."));
+        expect(screen.getByText("Maize")).toBeInTheDocument();
+    });
+
+    test("a failed publish keeps the draft and tells the farmer", async () => {
+        listingsService.publishDraft.mockRejectedValue(new Error("Missing images"));
+        await renderInventory();
+
+        await userEvent.click(within(rowFor("Beans")).getByText("Publish"));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Missing images"));
+        expect(rowFor("Beans")).toHaveTextContent("Draft");
+    });
 });
