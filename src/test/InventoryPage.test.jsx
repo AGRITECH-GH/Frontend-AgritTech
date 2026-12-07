@@ -235,4 +235,11 @@ describe("Inventory page", () => {
         expect(rowFor("Maize")).toHaveTextContent("Low Stock");
         expect(rowFor("Maize")).toHaveTextContent("5% full");
     });
+
+    test("stock is shown in the product's own unit", async () => {
+        await renderInventory([MAIZE, listing("eggs-00001", { title: "Eggs", unit: "CRATE", quantityAvailable: 40 })]);
+
+        expect(rowFor("Maize")).toHaveTextContent("80 kg");
+        expect(rowFor("Eggs")).toHaveTextContent("40 crate");
+    });
 });

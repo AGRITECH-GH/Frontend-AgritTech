@@ -366,7 +366,7 @@ const Inventory = () => {
                               % full
                             </span>
                             <span className="text-xs text-muted">
-                              {product.stockLevel} kg
+                              {product.stockLevel} {product.unit.toLowerCase()}
                             </span>
                           </div>
                         )}
