@@ -14,14 +14,10 @@ import InventoryPagination from "@/components/inventory/InventoryPagination";
 import InventorySummary from "@/components/inventory/InventorySummary";
 import { listingsService } from "@/lib";
 import { extractListing, toEditableProduct, toListingUpdate } from "@/lib/inventoryProducts";
+import { toNavbarUser } from "@/lib/navbarUser";
 import { logger } from "@/lib/logger";
 
 const ADD_PRODUCT_PATH = "/farmer/inventory/add-product";
-
-const toNavbarUser = (user) => ({
-  name: user?.name || user?.fullName || "Farmer",
-  avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-});
 
 const PageHeader = () => (
   <div className="mb-6 flex flex-col gap-2">

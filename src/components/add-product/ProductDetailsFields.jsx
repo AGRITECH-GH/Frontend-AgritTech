@@ -19,6 +19,20 @@ const ProductDetailsFields = ({ form, errors, categories, loadingCategories, onC
       </FormField>
     </div>
 
+    <div className="mb-6">
+      <FormField id="product-description" label="Description (optional)">
+        <textarea
+          id="product-description"
+          name="description"
+          value={form.description}
+          onChange={onChange}
+          rows={3}
+          placeholder="e.g. Variety, grade, how it was grown or stored"
+          className={inputClassName(false)}
+        />
+      </FormField>
+    </div>
+
     <div className="mb-6 grid gap-6 md:grid-cols-2">
       <FormField id="product-category" label="Category" error={errors.category}>
         <select

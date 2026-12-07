@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
+import { useAuth } from "@/context/useAuth";
+import { useToast } from "@/context/useToast";
 import { useInventory } from "@/hooks/useInventory";
 import { useCategories } from "@/hooks/useCategories";
 import { useImageSelection } from "@/hooks/useImageSelection";
+import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import CsvBulkUpload from "@/components/add-product/CsvBulkUpload";
 import ProductDetailsFields from "@/components/add-product/ProductDetailsFields";
 import PhotoUpload from "@/components/add-product/PhotoUpload";
@@ -17,10 +20,15 @@ import {
   toNewListingPayload,
   describeCreateListingError,
 } from "@/lib/newListing";
+import { toNavbarUser } from "@/lib/navbarUser";
 import { logger } from "@/lib/logger";
 
 const INVENTORY_PATH = "/farmer/inventory";
-const RETURN_TO_INVENTORY_DELAY_MS = 500;
+
+const savedMessage = (title, isDraft) =>
+  isDraft ? `"${title}" saved as a draft.` : `"${title}" added to your inventory.`;
+const photosFailedMessage = (title) =>
+  `"${title}" was saved, but its photos didn't upload. Edit it from your inventory to add them again.`;
 
 const PageHeader = () => (
   <>
@@ -42,6 +50,8 @@ const PageHeader = () => (
 
 const AddProduct = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const toast = useToast();
   const { stats } = useInventory();
   const { categories, loading: loadingCategories } = useCategories();
   const photos = useImageSelection();
@@ -58,12 +68,21 @@ const AddProduct = () => {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
+  /** Uploads the chosen photos; resolves to whether they all made it. */
   const uploadPhotos = async (listingId) => {
+    if (photos.images.length === 0) return true;
+    if (!listingId) {
+      logger.error("Created listing has no id; cannot upload its photos.");
+      return false;
+    }
+
     setIsUploadingImages(true);
     try {
       await listingsService.uploadListingImages(listingId, photos.images);
+      return true;
     } catch (err) {
       logger.error("Image upload failed:", err);
+      return false;
     } finally {
       setIsUploadingImages(false);
     }
@@ -82,12 +101,13 @@ const AddProduct = () => {
         ? await listingsService.createDraft(payload)
         : await listingsService.createListing(payload);
 
-      const listingId = res.listing?.id;
-      if (!isDraft && photos.images.length > 0 && listingId) {
-        await uploadPhotos(listingId);
+      const photosUploaded = await uploadPhotos(res.listing?.id);
+      if (photosUploaded) {
+        toast.success(savedMessage(payload.title, isDraft));
+      } else {
+        toast.error(photosFailedMessage(payload.title));
       }
-
-      setTimeout(() => navigate(INVENTORY_PATH), RETURN_TO_INVENTORY_DELAY_MS);
+      navigate(INVENTORY_PATH);
     } catch (err) {
       setErrors({ form: describeCreateListingError(err) });
     } finally {
@@ -102,6 +122,7 @@ const AddProduct = () => {
 
   return (
     <div className="min-h-screen bg-surface">
+      <DashboardNavbar user={toNavbarUser(user)} showSearch={false} />
       <main className="container py-6 lg:py-8">
         <PageHeader />
 
@@ -116,7 +137,10 @@ const AddProduct = () => {
               loadingCategories={loadingCategories}
               onChange={handleInputChange}
             />
-            <PhotoUpload selection={photos} disabled={isSubmitting || isUploadingImages} />
+            <PhotoUpload
+              selection={photos}
+              disabled={isSubmitting || isSavingDraft || isUploadingImages}
+            />
             {errors.form && (
               <div role="alert" className="mb-4">
                 <Alert type="error">{errors.form}</Alert>

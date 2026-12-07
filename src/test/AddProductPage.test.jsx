@@ -1,6 +1,7 @@
 /**
  * Acceptance tests for the Add Product page.
- * listingsService, categoriesService and auth are faked.
+ * listingsService, categoriesService, auth and toasts are faked; the
+ * navbar is stubbed out.
  */
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,6 +21,9 @@ vi.mock("@/lib", () => ({
     categoriesService: { getCategories: vi.fn() },
 }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
+const toast = { error: vi.fn(), success: vi.fn() };
+vi.mock("@/context/useToast", () => ({ useToast: () => toast }));
+vi.mock("@/components/dashboard/DashboardNavbar", () => ({ default: () => <nav>Dashboard navbar</nav> }));
 
 const FARMER_ID = "farmer-1";
 const CATEGORIES = [
@@ -118,7 +122,7 @@ describe("Add Product page: listing form", () => {
 
         expect(listingsService.createListing).toHaveBeenCalledWith({
             title: "Maize",
-            description: "Maize",
+            description: undefined,
             pricePerUnit: 12.5,
             quantity: 200,
             quantityAvailable: 200,
@@ -130,7 +134,35 @@ describe("Add Product page: listing form", () => {
             minimumOrderQty: 5,
             negotiable: true,
         });
-        expect(await screen.findByText("Inventory page", {}, { timeout: 2000 })).toBeInTheDocument();
+        expect(await screen.findByText("Inventory page")).toBeInTheDocument();
+    });
+
+    test("sends the description when one is given", async () => {
+        await renderAddProduct();
+        await fillRequiredFields();
+        await userEvent.type(screen.getByLabelText("Description (optional)"), "  Yellow, grade A  ");
+
+        await userEvent.click(addProductButton());
+
+        expect(listingsService.createListing).toHaveBeenCalledWith(
+            expect.objectContaining({ description: "Yellow, grade A" }),
+        );
+    });
+
+    test("confirms the new listing and returns to the inventory straight away", async () => {
+        await renderAddProduct();
+        await fillRequiredFields();
+
+        await userEvent.click(addProductButton());
+
+        expect(await screen.findByText("Inventory page")).toBeInTheDocument();
+        expect(toast.success).toHaveBeenCalledWith('"Maize" added to your inventory.');
+    });
+
+    test("shows the dashboard navbar", async () => {
+        await renderAddProduct();
+
+        expect(screen.getByText("Dashboard navbar")).toBeInTheDocument();
     });
 
     test("sends the chosen unit and harvest date", async () => {
@@ -163,7 +195,7 @@ describe("Add Product page: listing form", () => {
             }),
         );
         expect(listingsService.createListing).not.toHaveBeenCalled();
-        expect(await screen.findByText("Inventory page", {}, { timeout: 2000 })).toBeInTheDocument();
+        expect(await screen.findByText("Inventory page")).toBeInTheDocument();
     });
 
     test("a draft still needs a name and category", async () => {
@@ -224,6 +256,35 @@ describe("Add Product page: photos", () => {
         await userEvent.click(addProductButton());
 
         await waitFor(() => expect(listingsService.uploadListingImages).toHaveBeenCalledWith("new-1", photos));
+    });
+
+    test("a draft uploads its photos too", async () => {
+        await renderAddProduct();
+        await userEvent.type(screen.getByLabelText("Product Name"), "Beans");
+        await userEvent.selectOptions(screen.getByLabelText("Category"), "cat-veg");
+        const photo = image("beans.jpg");
+        await choosePhotos(photo);
+
+        await userEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+
+        await waitFor(() => expect(listingsService.uploadListingImages).toHaveBeenCalledWith("draft-1", [photo]));
+        expect(toast.success).toHaveBeenCalledWith('"Beans" saved as a draft.');
+    });
+
+    test("says so when the listing is saved but its photos fail to upload", async () => {
+        listingsService.uploadListingImages.mockRejectedValue(new Error("Storage unavailable"));
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await renderAddProduct();
+        await fillRequiredFields();
+        await choosePhotos(image("a.jpg"));
+
+        await userEvent.click(addProductButton());
+
+        expect(await screen.findByText("Inventory page")).toBeInTheDocument();
+        expect(toast.error).toHaveBeenCalledWith(
+            "\"Maize\" was saved, but its photos didn't upload. Edit it from your inventory to add them again.",
+        );
+        expect(toast.success).not.toHaveBeenCalled();
     });
 
     test("removing a photo drops it from the selection", async () => {

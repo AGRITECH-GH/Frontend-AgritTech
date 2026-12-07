@@ -45,7 +45,7 @@ export const toNewListingPayload = (form) => {
   const quantity = optionalNumber(form.quantity);
   return {
     title: form.productName.trim(),
-    description: (form.description || form.productName).trim(),
+    description: form.description.trim() || undefined,
     pricePerUnit: optionalNumber(form.pricePerUnit),
     quantity,
     quantityAvailable: quantity,

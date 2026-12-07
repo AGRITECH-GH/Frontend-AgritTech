@@ -51,7 +51,6 @@ describe("toNewListingPayload", () => {
 
         expect(payload).toMatchObject({
             title: "Maize",
-            description: "Maize",
             pricePerUnit: 10,
             quantity: 50,
             quantityAvailable: 50,
@@ -61,9 +60,14 @@ describe("toNewListingPayload", () => {
         });
     });
 
-    test("leaves out empty optional values", () => {
-        const payload = toNewListingPayload(form({ pricePerUnit: "", harvestDate: "" }));
+    test("trims the description", () => {
+        expect(toNewListingPayload(form({ description: "  Grade A  " })).description).toBe("Grade A");
+    });
 
+    test("leaves out empty optional values", () => {
+        const payload = toNewListingPayload(form({ pricePerUnit: "", harvestDate: "", description: "   " }));
+
+        expect(payload.description).toBeUndefined();
         expect(payload.pricePerUnit).toBeUndefined();
         expect(payload.harvestDate).toBeUndefined();
         expect(payload.minimumOrderQty).toBeUndefined();
