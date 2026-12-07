@@ -30,7 +30,6 @@ export default defineConfig({
           'router': ['react-router', 'react-router-dom'],
           'framer': ['framer-motion'],
           'charts': ['recharts'],
-          'leaflet': ['leaflet', 'react-leaflet'],
         },
       },
     },

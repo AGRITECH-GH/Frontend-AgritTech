@@ -54,13 +54,6 @@ describe("useDashboard", () => {
         expect(result.current.user.name).toBe("Farmer Joe");
     });
 
-    test("returns initial weather data", async () => {
-        const { result } = await renderLoadedHook();
-
-        expect(result.current.weather.temp).toBe(28);
-        expect(result.current.weather.condition).toBe("Sunny");
-    });
-
     test("returns only the listings the user owns", async () => {
         const { result } = await renderLoadedHook();
 

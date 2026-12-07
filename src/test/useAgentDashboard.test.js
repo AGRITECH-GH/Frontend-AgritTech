@@ -95,14 +95,20 @@ describe("useAgentDashboard", () => {
         expect(result.current.farmers).toHaveLength(5);
     });
 
-    test("returns correct agent identity", async () => {
+    test("Registered Farmers stat shows the real farmer count", async () => {
         const { result } = await renderLoadedHook();
-        expect(result.current.agent.name).toBe("Samuel K. Mensah");
-        expect(result.current.agent.role).toBe("Regional Agent");
+
+        const farmersStat = result.current.stats.find((s) => s.id === "farmers");
+        expect(farmersStat.value).toBe("5");
     });
 
-    test("returns 4 commission tiers", async () => {
+    test("commission and payout stats are marked unavailable", async () => {
         const { result } = await renderLoadedHook();
-        expect(result.current.commissionTiers).toHaveLength(4);
+
+        const unavailable = result.current.stats.filter((s) => s.id !== "farmers");
+        expect(unavailable.map((s) => [s.value, s.trend])).toEqual([
+            ["—", "Not available yet"],
+            ["—", "Not available yet"],
+        ]);
     });
 });

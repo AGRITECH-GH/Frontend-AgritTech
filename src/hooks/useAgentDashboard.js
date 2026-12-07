@@ -1,74 +1,44 @@
 import { useEffect, useState, useMemo } from "react";
 import { agentsService } from "@/lib";
 import { logger } from "@/lib/logger";
+import {
+  triggerCsvDownload,
+  normalizeFarmer,
+  normalizeFarmersList,
+} from "@/lib/dashboardUtils";
 
+const UNAVAILABLE_VALUE = "—";
+const UNAVAILABLE_NOTE = "Not available yet";
 
-// ---------------------------------------------------------------------------
-// Mock data – swap fetch() calls in place of useState initialisers when ready
-// ---------------------------------------------------------------------------
-
-const MOCK_AGENT = {
-  name: "Samuel K. Mensah",
-  role: "Regional Agent",
-  avatarUrl: null,
-};
-
-const MOCK_STATS = [
+const buildStats = (farmerCount) => [
   {
     id: "commission",
     label: "Total Earned Commission",
-    value: "₵4,852.40",
+    value: UNAVAILABLE_VALUE,
     icon: "dollar",
-    trend: "↑ +12.5% this month",
-    trendType: "positive",
+    trend: UNAVAILABLE_NOTE,
   },
   {
     id: "farmers",
     label: "Registered Farmers",
-    value: "128",
-    icon: "tag",
-    trend: "+ 8 new this week",
-    trendType: "positive",
+    value: String(farmerCount),
+    icon: "users",
   },
   {
     id: "payouts",
     label: "Pending Payouts",
-    value: "₵320.15",
+    value: UNAVAILABLE_VALUE,
     icon: "clock",
-    trend: "⏱ Processing (ETA 2 days)",
-    trendType: "warning",
+    trend: UNAVAILABLE_NOTE,
   },
 ];
 
-const MOCK_COMMISSION_TIERS = [
-  { id: "seed", label: "Seed Sales", rate: "2.5%", icon: "seedling" },
-  { id: "equipment", label: "Equipment Hire", rate: "5.0%", icon: "tractor" },
-  { id: "grain", label: "Grain Procurement", rate: "1.2%", icon: "box" },
-  { id: "insurance", label: "Crop Insurance", rate: "4.0%", icon: "shield" },
-];
-
-const MOCK_HUB_ACTIVITY = {
-  message:
-    "High activity detected in the Northern Sector. More farmers are seeking irrigation equipment.",
-  mapCenter: [9.4034, -0.8424], // Tamale, Northern Region, Ghana
-  mapZoom: 5,
-};
-
-import {
-  triggerCsvDownload,
-  normalizeFarmer,
-  normalizeFarmersList
-} from "@/lib/dashboardUtils";
 
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
 
 export function useAgentDashboard() {
-  const [agent] = useState(MOCK_AGENT);
-  const [stats] = useState(MOCK_STATS);
-  const [commissionTiers] = useState(MOCK_COMMISSION_TIERS);
-  const [hubActivity] = useState(MOCK_HUB_ACTIVITY);
   const [farmers, setFarmers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [registeringFarmer, setRegisteringFarmer] = useState(false);
@@ -198,11 +168,10 @@ export function useAgentDashboard() {
     };
   };
 
+  const stats = useMemo(() => buildStats(farmers.length), [farmers.length]);
+
   return {
-    agent,
     stats,
-    commissionTiers,
-    hubActivity,
     farmers: filteredFarmers,
     searchQuery,
     setSearchQuery,

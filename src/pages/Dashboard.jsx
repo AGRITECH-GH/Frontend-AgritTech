@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useDashboard } from "@/hooks/useDashboard";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import StatCard from "@/components/dashboard/StatCard";
-import WeatherWidget from "@/components/dashboard/WeatherWidget";
 import QuickActions from "@/components/dashboard/QuickActions";
 import ActiveProductsTable from "@/components/dashboard/ActiveProductsTable";
 import BarterOffersPanel from "@/components/dashboard/BarterOffersPanel";
@@ -20,7 +19,6 @@ const Dashboard = () => {
   const {
     user,
     loading,
-    weather,
     stats,
     products,
     barterOffers,
@@ -144,7 +142,6 @@ const Dashboard = () => {
               Here&apos;s what is happening on your farm today.
             </p>
           </div>
-          <WeatherWidget temp={weather.temp} condition={weather.condition} />
         </div>
 
         {/* ── Stats Row ── */}

@@ -25,12 +25,6 @@ export function useDashboard() {
   const [processingOfferId, setProcessingOfferId] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
 
-  // Mock weather (replace with real API if available)
-  const [weather] = useState({
-    temp: 28,
-    condition: "Sunny",
-  });
-
   useEffect(() => {
     const fetchDashboardData = async () => {
       if (!user) return;
@@ -215,7 +209,6 @@ export function useDashboard() {
 
   return {
     user: user || { name: "User", avatarUrl: null },
-    weather,
     stats,
     products: listings,
     barterOffers,
