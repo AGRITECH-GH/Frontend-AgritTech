@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 
 const getDashboardPathByRole = (role) => {
   if (role === "ADMIN") return "/admin/dashboard";
@@ -25,7 +25,6 @@ export default function GoogleAuthSuccess() {
     let isMounted = true;
 
     if (!code) {
-      setError("Google sign-in code was not found. Please try again.");
       return undefined;
     }
 
@@ -56,6 +55,10 @@ export default function GoogleAuthSuccess() {
     };
   }, [code, navigate, completeGoogleAuth]);
 
+  const displayedError = code
+    ? error
+    : "Google sign-in code was not found. Please try again.";
+
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 shadow-sm text-center">
@@ -63,9 +66,9 @@ export default function GoogleAuthSuccess() {
           Completing Google Sign-In
         </h1>
 
-        {error ? (
+        {displayedError ? (
           <>
-            <p className="text-sm text-red-600 mb-5">{error}</p>
+            <p className="text-sm text-red-600 mb-5">{displayedError}</p>
             <Link
               to="/login"
               className="inline-flex items-center justify-center rounded-full bg-green-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-600 transition-colors"

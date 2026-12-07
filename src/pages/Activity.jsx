@@ -9,7 +9,7 @@ import {
   PackageCheck,
   XCircle,
 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { ordersService, barterService } from "@/lib";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";

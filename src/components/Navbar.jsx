@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { cartService, getGuestCartCount } from "@/lib";
 import VerificationBanner from "@/components/VerificationBanner";
 

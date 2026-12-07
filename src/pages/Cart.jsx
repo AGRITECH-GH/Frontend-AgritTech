@@ -18,8 +18,8 @@ import Skeleton from "@/components/ui/skeleton";
 import CartSkeleton from "@/components/ui/CartSkeleton";
 import { transition } from "@/motionConfig";
 import { useCart } from "@/hooks/useCart";
-import { useAuth } from "@/context/AuthContext";
-import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/context/useAuth";
+import { useToast } from "@/context/useToast";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { logger } from "@/lib/logger";
 

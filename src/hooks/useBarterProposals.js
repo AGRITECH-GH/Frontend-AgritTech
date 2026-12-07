@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { barterService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { getIdentifier } from "@/lib/dashboardUtils";
 import { logger } from "@/lib/logger";
 

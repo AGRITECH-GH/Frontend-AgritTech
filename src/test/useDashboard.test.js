@@ -4,7 +4,7 @@
  */
 import { createElement } from "react";
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { AuthContext } from "@/context/AuthContext";
+import { AuthContext } from "@/context/useAuth";
 import { listingsService, ordersService, barterService } from "@/lib";
 import { useDashboard } from "../hooks/useDashboard";
 

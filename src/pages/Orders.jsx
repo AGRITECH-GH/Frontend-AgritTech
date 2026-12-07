@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import Skeleton from "@/components/ui/skeleton";
 import { paymentsService } from "@/lib";
 import { transition } from "@/motionConfig";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { useOrders } from "@/hooks/useOrders";
 import { OrderRow } from "@/components/orders/OrderRow";
 import { FarmerOrderTableRow } from "@/components/orders/FarmerOrderTableRow";
@@ -24,6 +24,15 @@ const STATUS_FILTERS = [
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
+/** The filter a farmer's ?status= link asks for, or null to leave the filter as it is. */
+const getFarmerPresetFilter = (role, presetStatus) => {
+  if (role !== "FARMER") return null;
+  if (!presetStatus) return "";
+  const upperPreset = presetStatus.toUpperCase();
+  const isKnownStatus = STATUS_FILTERS.some((f) => f.value === upperPreset);
+  return isKnownStatus ? upperPreset : null;
+};
+
 export default function Orders() {
   const { id: routeOrderId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -32,15 +41,14 @@ export default function Orders() {
     useOrders();
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const routeOrder =
+    selectedOrder?.id === routeOrderId ? selectedOrder : null;
   const [paymentNotice, setPaymentNotice] = useState({ type: "", message: "" });
 
   const currentRole = String(user?.role || "BUYER").toUpperCase();
 
   useEffect(() => {
-    if (!routeOrderId) {
-      setSelectedOrder(null);
-      return;
-    }
+    if (!routeOrderId) return;
 
     let active = true;
     const loadOrder = async () => {
@@ -62,21 +70,15 @@ export default function Orders() {
     };
   }, [getOrderById, routeOrderId]);
 
-  useEffect(() => {
-    const presetStatus = searchParams.get("status");
-    if (currentRole !== "FARMER") return;
-
-    if (!presetStatus) {
-      setStatusFilter("");
-      return;
-    }
-
-    const upperPreset = presetStatus.toUpperCase();
-    const allowedStatuses = STATUS_FILTERS.map((f) => f.value);
-    if (allowedStatuses.includes(upperPreset)) {
-      setStatusFilter(upperPreset);
-    }
-  }, [currentRole, searchParams]);
+  // A farmer's ?status= link presets the filter; clicks can still change it afterwards.
+  const presetStatus = searchParams.get("status");
+  const presetKey = `${currentRole}:${presetStatus ?? ""}`;
+  const [appliedPresetKey, setAppliedPresetKey] = useState(null);
+  if (presetKey !== appliedPresetKey) {
+    setAppliedPresetKey(presetKey);
+    const presetFilter = getFarmerPresetFilter(currentRole, presetStatus);
+    if (presetFilter !== null) setStatusFilter(presetFilter);
+  }
 
   useEffect(() => {
     const urlReference = searchParams.get("reference");
@@ -121,13 +123,13 @@ export default function Orders() {
   const filteredOrders = useMemo(() => {
     const source = routeOrderId
       ? [
-          selectedOrder || orders.find((order) => order.id === routeOrderId),
+          routeOrder || orders.find((order) => order.id === routeOrderId),
         ].filter(Boolean)
       : orders;
 
     if (!statusFilter) return source;
     return source.filter((o) => o?.status === statusFilter);
-  }, [orders, routeOrderId, selectedOrder, statusFilter]);
+  }, [orders, routeOrderId, routeOrder, statusFilter]);
 
   const handleUpdateStatus = useCallback(
     async (id, status) => {

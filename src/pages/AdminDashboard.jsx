@@ -1,7 +1,7 @@
 import { Search, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAdminDashboard } from "@/hooks/useAdminDashboard";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import AdminLayout from "@/components/admin/AdminLayout";
 import StatCard from "@/components/dashboard/StatCard";
 import ListingActivityChart from "@/components/admin/ListingActivityChart";

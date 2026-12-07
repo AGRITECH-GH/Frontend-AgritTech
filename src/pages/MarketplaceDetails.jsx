@@ -21,10 +21,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { addGuestCartItem, cartService, listingsService } from "@/lib";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import * as chatService from "@/lib/chatService";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { logger } from "@/lib/logger";
 
-import { useToast } from "@/context/ToastContext";
+import { useToast } from "@/context/useToast";
 import { ProductGallery } from "@/components/marketplace/ProductGallery";
 import { MakeOfferModal } from "@/components/proposals/MakeOfferModal";
 

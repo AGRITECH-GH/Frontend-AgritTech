@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { authService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { validateImageFiles, isValidEmail } from "@/lib/utils";
 import RequestAgentModal from "@/components/agent/RequestAgentModal";
 import { useAvailableAgents } from "@/hooks/useAvailableAgents";

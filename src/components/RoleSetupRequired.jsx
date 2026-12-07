@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import Loader from "@/components/ui/loader";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
 
 export default function RoleSetupRequired({ children }) {

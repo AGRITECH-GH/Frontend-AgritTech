@@ -1,5 +1,5 @@
 import { useContext, useState, useEffect } from "react";
-import { AuthContext } from "@/context/AuthContext";
+import { AuthContext } from "@/context/useAuth";
 import { listingsService, ordersService, barterService } from "@/lib";
 import { logger } from "@/lib/logger";
 import {
@@ -32,7 +32,6 @@ export function useDashboard() {
       setLoading(true);
       setError(null);
       try {
-        // Fetch listings
         const listingsRes = await listingsService.getListings({
           limit: 100,
           ownerId: currentUserId,
@@ -44,13 +43,11 @@ export function useDashboard() {
           .map(normalizeListingForDashboard);
         setListings(scopedListings);
 
-        // Fetch orders
         const ordersRes = await ordersService.getMyOrders({
           limit: 10,
         });
         setOrders(toArray(ordersRes?.orders));
 
-        // Fetch barter requests
         const barterRes = await barterService.getBarterRequests({
           status: "PENDING",
         });
@@ -98,7 +95,6 @@ export function useDashboard() {
           }));
         setBarterOffers(scopedBarterOffers);
 
-        // Build activity list
         const recentActivity = [];
         const recentOrders = toArray(ordersRes?.orders);
         if (recentOrders.length > 0) {

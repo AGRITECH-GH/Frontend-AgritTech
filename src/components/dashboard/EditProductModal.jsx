@@ -1,52 +1,34 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { X, Upload, AlertCircle } from "lucide-react";
 import { validateImageFiles } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 
+const toFormData = (product) => ({
+  title: product.title || "",
+  description: product.description || "",
+  category: product.category || "",
+  pricePerUnit: product.pricePerUnit || 0,
+  quantityAvailable: product.quantityAvailable || 0,
+  minimumOrderQty: product.minimumOrderQty || 0,
+  negotiable: Boolean(product.negotiable),
+  unit: product.unit || "KG",
+  status: product.status || "active",
+});
 
+/** Mount only while editing; pass key={product.id} so each product gets fresh state. */
 const EditProductModal = ({
-  isOpen,
   onClose,
   product,
   onSave,
   onUploadImages,
   isSaving,
 }) => {
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    category: "",
-    pricePerUnit: 0,
-    quantityAvailable: 0,
-    minimumOrderQty: 0,
-    negotiable: false,
-    unit: "",
-    status: "active",
-  });
+  const [formData, setFormData] = useState(() => toFormData(product));
 
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [error, setError] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
-
-  useEffect(() => {
-    if (product) {
-      setFormData({
-        title: product.title || "",
-        description: product.description || "",
-        category: product.category || "",
-        pricePerUnit: product.pricePerUnit || 0,
-        quantityAvailable: product.quantityAvailable || 0,
-        minimumOrderQty: product.minimumOrderQty || 0,
-        negotiable: Boolean(product.negotiable),
-        unit: product.unit || "KG",
-        status: product.status || "active",
-      });
-      setUploadedFiles([]);
-      setError("");
-      setUploadError("");
-    }
-  }, [product, isOpen]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -136,7 +118,6 @@ const EditProductModal = ({
     onClose();
   };
 
-  if (!isOpen || !product) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">

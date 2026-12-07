@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   getPrimaryListingImageUrl,
   getListingImageGalleryUrls,
@@ -17,15 +17,12 @@ export const ProductGallery = ({ listing }) => {
 
   const allImages = useMemo(() => getAllImages(listing), [listing]);
 
-  useEffect(() => {
-    if (selectedImageIndex >= allImages.length) {
-      setSelectedImageIndex(0);
-    }
-  }, [allImages.length, selectedImageIndex]);
+  const activeImageIndex =
+    selectedImageIndex < allImages.length ? selectedImageIndex : 0;
 
   const listingImage = useMemo(
-    () => allImages[selectedImageIndex] || getListingImage(listing),
-    [allImages, selectedImageIndex, listing],
+    () => allImages[activeImageIndex] || getListingImage(listing),
+    [allImages, activeImageIndex, listing],
   );
 
   return (
@@ -57,7 +54,7 @@ export const ProductGallery = ({ listing }) => {
               onClick={() => setSelectedImageIndex(idx)}
               aria-label={`View image ${idx + 1}`}
               className={`h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border-2 transition-all sm:h-20 sm:w-20 ${
-                selectedImageIndex === idx
+                activeImageIndex === idx
                   ? "border-primary"
                   : "border-border/40 hover:border-border/60"
               }`}

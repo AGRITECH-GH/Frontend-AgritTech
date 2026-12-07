@@ -1,6 +1,6 @@
 import { FileDown } from "lucide-react";
 import { useLedger } from "@/hooks/useLedger";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import LedgerStatCard from "@/components/ledger/LedgerStatCard";
 import TransactionsTable from "@/components/ledger/TransactionsTable";
@@ -32,7 +32,7 @@ const Ledger = () => {
     authUser?.fullName ||
     user?.name ||
     user?.fullName ||
-    "Farmer Joe";
+    "Farmer";
   const navbarUser = {
     name: displayName,
     avatarUrl:

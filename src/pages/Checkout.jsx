@@ -14,7 +14,7 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { paymentsService } from "@/lib";
 import { transition } from "@/motionConfig";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { useCart } from "@/hooks/useCart";
 import { useOrders } from "@/hooks/useOrders";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";

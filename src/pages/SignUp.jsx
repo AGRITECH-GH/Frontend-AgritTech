@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import Footer from "@/components/Footer";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { User, Mail, Lock, Eye, EyeOff, Sprout, Handshake, ShoppingBasket } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";

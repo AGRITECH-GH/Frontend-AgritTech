@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { listingsService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { validateImageFiles } from "@/lib/utils";
 import { getIdentifier } from "@/lib/dashboardUtils";

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, NavLink, Link } from "react-router-dom";
 import { Search, User, Menu, X, ChevronDown, LogOut } from "lucide-react";
 import logo from "@/assets/logo.svg";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import NotificationCenter from "@/components/ui/NotificationCenter";
 import { logger } from "@/lib/logger";
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, FileText, Phone, MapPin, UserCircle2 } from "lucide-react";
 import { authService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 
 const GHANA_REGIONS = [
   "Ahafo",

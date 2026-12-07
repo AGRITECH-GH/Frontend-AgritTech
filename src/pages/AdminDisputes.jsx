@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
-import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/context/useAuth";
+import { useToast } from "@/context/useToast";
 import AdminLayout from "@/components/admin/AdminLayout";
 import * as disputesService from "@/lib/disputesService";
 

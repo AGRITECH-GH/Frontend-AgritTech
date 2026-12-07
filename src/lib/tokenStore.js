@@ -1,4 +1,3 @@
-// src/lib/tokenStore.js
 let _accessToken = null;
 
 export const getAccessToken = () => _accessToken;

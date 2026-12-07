@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInventory } from "@/hooks/useInventory";
-import { useAuth } from "@/context/AuthContext";
-import { useToast } from "@/context/ToastContext";
+import { useAuth } from "@/context/useAuth";
+import { useToast } from "@/context/useToast";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import StatCard from "@/components/dashboard/StatCard";
 import EditProductModal from "@/components/dashboard/EditProductModal";
@@ -93,7 +93,7 @@ const Inventory = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [editingProductId, setEditingProductId] = useState("");
   const [publishingProductId, setPublishingProductId] = useState("");
-  const displayName = user?.name || user?.fullName || "Farmer Joe";
+  const displayName = user?.name || user?.fullName || "Farmer";
   const navbarUser = {
     name: displayName,
     avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
@@ -545,17 +545,19 @@ const Inventory = () => {
         </div>
 
         {/* ── Edit Product Modal ── */}
-        <EditProductModal
-          isOpen={showEditModal}
-          onClose={() => {
-            setShowEditModal(false);
-            setSelectedProduct(null);
-          }}
-          product={selectedProduct}
-          onSave={handleSaveProduct}
-          onUploadImages={handleUploadImages}
-          isSaving={isSaving}
-        />
+        {showEditModal && selectedProduct && (
+          <EditProductModal
+            key={selectedProduct.id}
+            onClose={() => {
+              setShowEditModal(false);
+              setSelectedProduct(null);
+            }}
+            product={selectedProduct}
+            onSave={handleSaveProduct}
+            onUploadImages={handleUploadImages}
+            isSaving={isSaving}
+          />
+        )}
       </main>
     </div>
   );

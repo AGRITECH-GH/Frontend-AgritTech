@@ -4,7 +4,7 @@ import { Star, AlertCircle } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Skeleton from "@/components/ui/skeleton";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import * as reviewsService from "@/lib/reviewsService";
 
 const Stars = ({ value }) => (

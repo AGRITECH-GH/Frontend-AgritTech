@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { barterService, listingsService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { validateImageFiles } from "@/lib/utils";
 import Skeleton from "@/components/ui/skeleton";
 import { logger } from "@/lib/logger";

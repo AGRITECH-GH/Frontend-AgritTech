@@ -14,7 +14,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import logo from "@/assets/logo.svg";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { logger } from "@/lib/logger";
 
 

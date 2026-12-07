@@ -5,7 +5,7 @@ import { MailCheck, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
 import { authService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { logger } from "@/lib/logger";
 
 export default function VerifyEmailChange() {
@@ -16,13 +16,14 @@ export default function VerifyEmailChange() {
   const token = (searchParams.get("token") || "").trim();
   const newEmail = (searchParams.get("email") || "").trim();
 
-  const [status, setStatus] = useState("verifying"); // "verifying" | "success" | "error"
-  const [message, setMessage] = useState("");
+  const hasValidLink = Boolean(token && newEmail);
+  const [status, setStatus] = useState(hasValidLink ? "verifying" : "error"); // "verifying" | "success" | "error"
+  const [message, setMessage] = useState(
+    hasValidLink ? "" : "Invalid link. The token or email is missing.",
+  );
 
   useEffect(() => {
-    if (!token || !newEmail) {
-      setStatus("error");
-      setMessage("Invalid link. The token or email is missing.");
+    if (!hasValidLink) {
       return;
     }
 
@@ -65,7 +66,7 @@ export default function VerifyEmailChange() {
     return () => {
       active = false;
     };
-  }, [token, newEmail, logout, navigate]);
+  }, [hasValidLink, token, newEmail, logout, navigate]);
 
   const iconBg =
     status === "success"

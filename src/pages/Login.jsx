@@ -5,7 +5,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, Sprout } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import signInBg from "@/assets/SignIn.webp";
 import { transition } from "@/motionConfig";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
 import { Alert } from "@/components/ui/Alert";
 

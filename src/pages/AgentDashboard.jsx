@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, UserPlus } from "lucide-react";
 import { useAgentDashboard } from "@/hooks/useAgentDashboard";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import AgentLayout from "@/components/agent/AgentLayout";
 import StatCard from "@/components/dashboard/StatCard";
 import FarmersTable from "@/components/agent/FarmersTable";

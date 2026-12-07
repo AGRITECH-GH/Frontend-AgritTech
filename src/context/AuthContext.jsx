@@ -1,19 +1,16 @@
-// src/context/AuthContext.jsx
 import {
-  createContext,
-  useContext,
   useState,
   useEffect,
   useCallback,
   useRef,
 } from "react";
+import { AuthContext } from "@/context/useAuth";
 import { authService, cartService, getGuestCart, clearGuestCart } from "@/lib";
 import {
   setAccessToken,
   clearAccessToken,
 } from "@/lib/tokenStore";
 
-export const AuthContext = createContext(null);
 
 // ---------------------------------------------------------------------------
 // Session hint
@@ -207,12 +204,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
 };

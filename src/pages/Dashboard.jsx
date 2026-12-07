@@ -110,7 +110,7 @@ const Dashboard = () => {
     return () => clearTimeout(timeoutId);
   }, [actionNotice, clearActionNotice]);
 
-  const displayName = user?.name || user?.fullName || "Farmer Joe";
+  const displayName = user?.name || user?.fullName || "Farmer";
   const navbarUser = {
     name: displayName,
     avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,

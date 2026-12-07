@@ -6,7 +6,7 @@ import {
   removeGuestCartItem,
   clearGuestCart,
 } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 
 const getItemPrice = (item) => {
   const listing = item?.listing || item || {};

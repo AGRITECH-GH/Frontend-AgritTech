@@ -11,7 +11,7 @@ import {
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
 import { authService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 
 export default function VerifyEmail() {
   const navigate = useNavigate();

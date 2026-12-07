@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Search, Plus } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { useBarterProposals } from "@/hooks/useBarterProposals";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";
@@ -32,6 +32,8 @@ const TABS = [
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+const HIGHLIGHT_DURATION_MS = 2500;
+
 const BarterProposals = () => {
   const location = useLocation();
   const highlightedTimeoutRef = useRef(null);
@@ -52,7 +54,7 @@ const BarterProposals = () => {
     stats,
   } = useBarterProposals();
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [highlightedBarterId, setHighlightedBarterId] = useState(null);
+  const [expiredHighlightId, setExpiredHighlightId] = useState(null);
   const [selectedTrade, setSelectedTrade] = useState(null);
   const [detailsError, setDetailsError] = useState("");
   const [detailsStatusPreview, setDetailsStatusPreview] = useState("");
@@ -92,15 +94,14 @@ const BarterProposals = () => {
 
     hasFocusedRef.current = true;
     cardElement.scrollIntoView({ behavior: "smooth", block: "center" });
-    setHighlightedBarterId(focusBarterId);
 
     if (highlightedTimeoutRef.current) {
       clearTimeout(highlightedTimeoutRef.current);
     }
 
     highlightedTimeoutRef.current = setTimeout(() => {
-      setHighlightedBarterId(null);
-    }, 2500);
+      setExpiredHighlightId(focusBarterId);
+    }, HIGHLIGHT_DURATION_MS);
 
     return () => {
       if (highlightedTimeoutRef.current) {
@@ -109,7 +110,10 @@ const BarterProposals = () => {
     };
   }, [loading, focusBarterId, barterRequests]);
 
-  const displayName = user?.name || user?.fullName || "Farmer Joe";
+  const highlightedBarterId =
+    focusBarterId && focusBarterId !== expiredHighlightId ? focusBarterId : null;
+
+  const displayName = user?.name || user?.fullName || "Farmer";
   const navbarUser = {
     name: displayName,
     avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
