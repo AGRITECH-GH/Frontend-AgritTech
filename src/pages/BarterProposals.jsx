@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Search, Plus } from "lucide-react";
-import { useAuth } from "@/context/useAuth";
 import { useBarterProposals } from "@/hooks/useBarterProposals";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";
@@ -14,13 +13,6 @@ import TradeDetailsModal from "@/components/proposals/TradeDetailsModal";
 import Skeleton from "@/components/ui/skeleton";
 
 // ─── Navbar links for this page ───────────────────────────────────────────────
-
-const NAV_LINKS = [
-  { label: "Dashboard", to: "/farmer/dashboard" },
-  { label: "Ledger", to: "/farmer/ledger" },
-  { label: "My Proposals", to: "/farmer/proposals" },
-  { label: "Inventory", to: "/farmer/inventory" },
-];
 
 // ─── Tab config ───────────────────────────────────────────────────────────────
 
@@ -39,7 +31,6 @@ const BarterProposals = () => {
   const highlightedTimeoutRef = useRef(null);
   const closeAfterStatusRef = useRef(null);
   const hasFocusedRef = useRef(false);
-  const { user } = useAuth();
   const {
     barterRequests,
     loading,
@@ -113,20 +104,10 @@ const BarterProposals = () => {
   const highlightedBarterId =
     focusBarterId && focusBarterId !== expiredHighlightId ? focusBarterId : null;
 
-  const displayName = user?.name || user?.fullName || "Farmer";
-  const navbarUser = {
-    name: displayName,
-    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar
-          user={navbarUser}
-          navLinks={NAV_LINKS}
-          showSearch={false}
-        />
+        <DashboardNavbar showSearch={false} />
         <main className="container py-6 lg:py-8">
           <BarterProposalsSkeleton />
         </main>
@@ -163,11 +144,7 @@ const BarterProposals = () => {
   return (
     <div className="min-h-screen bg-surface">
       {/* Navbar */}
-      <DashboardNavbar
-        user={navbarUser}
-        navLinks={NAV_LINKS}
-        showSearch={false}
-      />
+      <DashboardNavbar showSearch={false} />
 
       <main className="container py-6 lg:py-8">
         {/* ── Page Header ── */}

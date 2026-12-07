@@ -141,15 +141,11 @@ export default function Orders() {
     [updateStatus],
   );
 
-  const navbarUser = {
-    name: user?.fullName || user?.name || "Farmer",
-    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-  };
 
   if (currentRole === "FARMER") {
     return (
       <div className="flex min-h-screen flex-col bg-surface text-foreground">
-        <DashboardNavbar user={navbarUser} showSearch={false} />
+        <DashboardNavbar showSearch={false} />
         <main className="container flex-1 py-6 lg:py-8">
           <section className="mb-6 rounded-3xl border border-border/60 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex items-center justify-between gap-3">

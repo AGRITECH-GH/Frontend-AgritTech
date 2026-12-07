@@ -111,15 +111,11 @@ const Dashboard = () => {
   }, [actionNotice, clearActionNotice]);
 
   const displayName = user?.name || user?.fullName || "Farmer";
-  const navbarUser = {
-    name: displayName,
-    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-  };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar user={navbarUser} />
+        <DashboardNavbar />
         <DashboardSkeleton />
         <Footer />
       </div>
@@ -129,7 +125,7 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-surface">
       {/* Navigation */}
-      <DashboardNavbar user={navbarUser} />
+      <DashboardNavbar />
 
       <main className="container py-6 lg:py-8">
         {/* ── Welcome Row ── */}

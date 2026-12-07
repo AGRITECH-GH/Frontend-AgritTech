@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useInventory, INVENTORY_PAGE_SIZE } from "@/hooks/useInventory";
-import { useAuth } from "@/context/useAuth";
 import { useToast } from "@/context/useToast";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import EditProductModal from "@/components/dashboard/EditProductModal";
@@ -14,7 +13,6 @@ import InventoryPagination from "@/components/inventory/InventoryPagination";
 import InventorySummary from "@/components/inventory/InventorySummary";
 import { listingsService } from "@/lib";
 import { extractListing, toEditableProduct, toListingUpdate } from "@/lib/inventoryProducts";
-import { toNavbarUser } from "@/lib/navbarUser";
 import { logger } from "@/lib/logger";
 
 const ADD_PRODUCT_PATH = "/farmer/inventory/add-product";
@@ -39,7 +37,6 @@ const AddProductButton = ({ onClick }) => (
 
 const Inventory = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const toast = useToast();
   const inventory = useInventory();
 
@@ -47,12 +44,11 @@ const Inventory = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [editingProductId, setEditingProductId] = useState("");
   const [publishingProductId, setPublishingProductId] = useState("");
-  const navbarUser = toNavbarUser(user);
 
   if (inventory.loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar user={navbarUser} showSearch={false} />
+        <DashboardNavbar showSearch={false} />
         <InventorySkeleton />
       </div>
     );
@@ -125,7 +121,7 @@ const Inventory = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <DashboardNavbar user={navbarUser} showSearch={false} />
+      <DashboardNavbar showSearch={false} />
 
       <main className="container py-6 lg:py-8">
         <PageHeader />

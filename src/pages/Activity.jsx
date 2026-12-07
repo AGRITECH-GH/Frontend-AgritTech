@@ -9,7 +9,6 @@ import {
   PackageCheck,
   XCircle,
 } from "lucide-react";
-import { useAuth } from "@/context/useAuth";
 import { ordersService, barterService } from "@/lib";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";
@@ -139,16 +138,11 @@ function buildActivityItems(orders, barterOffers) {
 // ── Page ────────────────────────────────────────────────────────────────────
 const Activity = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [activeFilter, setActiveFilter] = useState("all");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const navbarUser = {
-    name: user?.name || user?.fullName || "Farmer",
-    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-  };
 
   useEffect(() => {
     const fetchActivity = async () => {
@@ -191,7 +185,7 @@ const Activity = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <DashboardNavbar user={navbarUser} />
+      <DashboardNavbar />
 
       <main className="container py-6 lg:py-8">
         {/* ── Back + heading ── */}

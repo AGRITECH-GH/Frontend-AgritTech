@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
-import { useAuth } from "@/context/useAuth";
 import { useToast } from "@/context/useToast";
 import { useInventory } from "@/hooks/useInventory";
 import { useCategories } from "@/hooks/useCategories";
@@ -20,7 +19,6 @@ import {
   toNewListingPayload,
   describeCreateListingError,
 } from "@/lib/newListing";
-import { toNavbarUser } from "@/lib/navbarUser";
 import { logger } from "@/lib/logger";
 
 const INVENTORY_PATH = "/farmer/inventory";
@@ -50,7 +48,6 @@ const PageHeader = () => (
 
 const AddProduct = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const toast = useToast();
   const { stats } = useInventory();
   const { categories, loading: loadingCategories } = useCategories();
@@ -122,7 +119,7 @@ const AddProduct = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <DashboardNavbar user={toNavbarUser(user)} showSearch={false} />
+      <DashboardNavbar showSearch={false} />
       <main className="container py-6 lg:py-8">
         <PageHeader />
 

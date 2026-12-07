@@ -237,7 +237,6 @@ export function useLedger() {
   };
 
   return {
-    user: {},
     stats,
     paginated,
     filtered,
