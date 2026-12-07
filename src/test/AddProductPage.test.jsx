@@ -177,6 +177,30 @@ describe("Add Product page: listing form", () => {
         expect(listingsService.createDraft).not.toHaveBeenCalled();
     });
 
+    test("explains a permission error", async () => {
+        listingsService.createListing.mockRejectedValue(Object.assign(new Error("Forbidden"), { status: 403 }));
+        await renderAddProduct();
+        await fillRequiredFields();
+
+        await userEvent.click(addProductButton());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "You do not have permission to create listings. Please log in with a FARMER account.",
+        );
+        expect(screen.queryByText("Inventory page")).not.toBeInTheDocument();
+    });
+
+    test("shows why creating the listing failed", async () => {
+        listingsService.createListing.mockRejectedValue(new Error("Category not found"));
+        await renderAddProduct();
+        await fillRequiredFields();
+
+        await userEvent.click(addProductButton());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("Category not found");
+        expect(addProductButton()).toBeEnabled();
+    });
+
     test("cancel returns to the inventory without saving", async () => {
         await renderAddProduct();
 

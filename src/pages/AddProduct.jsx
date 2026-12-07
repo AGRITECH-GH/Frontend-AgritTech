@@ -9,6 +9,7 @@ import ProductDetailsFields from "@/components/add-product/ProductDetailsFields"
 import PhotoUpload from "@/components/add-product/PhotoUpload";
 import FormActions from "@/components/add-product/FormActions";
 import AddProductSummary from "@/components/add-product/AddProductSummary";
+import { Alert } from "@/components/ui/Alert";
 import { listingsService } from "@/lib";
 import {
   EMPTY_PRODUCT_FORM,
@@ -116,6 +117,11 @@ const AddProduct = () => {
               onChange={handleInputChange}
             />
             <PhotoUpload selection={photos} disabled={isSubmitting || isUploadingImages} />
+            {errors.form && (
+              <div role="alert" className="mb-4">
+                <Alert type="error">{errors.form}</Alert>
+              </div>
+            )}
             <FormActions
               isSubmitting={isSubmitting}
               isSavingDraft={isSavingDraft}

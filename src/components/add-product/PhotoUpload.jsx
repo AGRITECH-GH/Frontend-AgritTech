@@ -42,7 +42,7 @@ const PhotoUpload = ({ selection, disabled }) => {
         }}
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
-        className={`cursor-pointer rounded-lg border-2 border-dashed border-border bg-surface/50 px-6 py-12 transition hover:border-primary hover:bg-surface ${
+        className={`block cursor-pointer rounded-lg border-2 border-dashed border-border bg-surface/50 px-6 py-12 transition hover:border-primary hover:bg-surface ${
           isDragging ? DROP_ZONE_ACTIVE : ""
         }`}
       >
