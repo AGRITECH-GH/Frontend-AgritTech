@@ -139,9 +139,7 @@ const Navbar = ({ minimal = false }) => {
 
   const handleLogout = async () => {
     setUserMenuOpen(false);
-    try {
-      await logout();
-    } catch {}
+    await logout();
     navigate("/login");
   };
 

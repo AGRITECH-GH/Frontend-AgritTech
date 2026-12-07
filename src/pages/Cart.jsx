@@ -23,6 +23,30 @@ import { useToast } from "@/context/ToastContext";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { logger } from "@/lib/logger";
 
+const getListing = (item) => item?.listing || item || {};
+
+const getListingId = (item) => {
+  const listing = getListing(item);
+  return String(
+    item?.listingId || listing?._id || listing?.id || item?._id || "",
+  ).trim();
+};
+
+const getImage = (item) => {
+  const listing = getListing(item);
+  return getPrimaryListingImageUrl(listing);
+};
+
+const getPrice = (item) => {
+  const listing = getListing(item);
+  const raw = Number(
+    listing?.pricePerUnit ?? listing?.price ?? item?.price ?? 0,
+  );
+  return Number.isFinite(raw) ? raw : 0;
+};
+
+const formatCurrency = (amount) => `GH₵${amount.toFixed(2)}`;
+
 export default function Cart() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
@@ -44,31 +68,7 @@ export default function Cart() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showClearCartModal, setShowClearCartModal] = useState(false);
 
-  const items = cart?.items || [];
-
-  const getListing = (item) => item?.listing || item || {};
-
-  const getListingId = (item) => {
-    const listing = getListing(item);
-    return String(
-      item?.listingId || listing?._id || listing?.id || item?._id || "",
-    ).trim();
-  };
-
-  const getImage = (item) => {
-    const listing = getListing(item);
-    return getPrimaryListingImageUrl(listing);
-  };
-
-  const getPrice = (item) => {
-    const listing = getListing(item);
-    const raw = Number(
-      listing?.pricePerUnit ?? listing?.price ?? item?.price ?? 0,
-    );
-    return Number.isFinite(raw) ? raw : 0;
-  };
-
-  const formatCurrency = (amount) => `GH₵${amount.toFixed(2)}`;
+  const items = useMemo(() => cart?.items || [], [cart]);
 
   useEffect(() => {
     setSelectedItemIds((prev) => {
@@ -77,7 +77,7 @@ export default function Cart() {
       const keep = prev.filter((id) => nextIds.includes(id));
       return keep.length > 0 ? keep : nextIds;
     });
-  }, [cart]);
+  }, [items]);
 
   const selectedItems = useMemo(
     () => items.filter((item) => selectedItemIds.includes(getListingId(item))),

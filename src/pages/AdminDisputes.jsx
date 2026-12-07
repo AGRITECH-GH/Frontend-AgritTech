@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -25,7 +25,7 @@ export default function AdminDisputes() {
     avatarUrl: user?.profilePhotoUrl || null,
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -40,11 +40,11 @@ export default function AdminDisputes() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [status]);
 
   useEffect(() => {
     load();
-  }, [status]);
+  }, [load]);
 
   const summary = useMemo(() => {
     const counts = { OPEN: 0, UNDER_REVIEW: 0, RESOLVED: 0, REJECTED: 0 };

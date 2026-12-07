@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { barterService } from "@/lib";
 import { useAuth } from "@/context/AuthContext";
 import { getIdentifier } from "@/lib/dashboardUtils";
@@ -131,7 +131,7 @@ export function useBarterProposals() {
 
   const currentUserId = normalizeId(getIdentifier(user));
 
-  const fetchBarterRequests = async () => {
+  const fetchBarterRequests = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -151,12 +151,11 @@ export function useBarterProposals() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentUserId]);
 
-  // Fetch all barter requests on mount
   useEffect(() => {
     fetchBarterRequests();
-  }, [currentUserId]);
+  }, [fetchBarterRequests]);
 
   // Filter by status tab
   const filteredByStatus = barterRequests.filter((req) => {

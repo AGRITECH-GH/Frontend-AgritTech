@@ -115,7 +115,7 @@ const normalizeOrder = (order) => {
   };
 };
 
-export const useOrders = (params = {}) => {
+export const useOrders = () => {
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -129,10 +129,7 @@ export const useOrders = (params = {}) => {
     setLoading(true);
     setError("");
     try {
-      const response = await ordersService.getMyOrders({
-        ...params,
-        ...overrideParams,
-      });
+      const response = await ordersService.getMyOrders(overrideParams);
       const list = response?.orders ?? response?.data?.orders ?? [];
       const pg = response?.pagination ?? response?.data?.pagination ?? {};
       setOrders(Array.isArray(list) ? list.map(normalizeOrder) : []);
@@ -146,7 +143,7 @@ export const useOrders = (params = {}) => {
     } finally {
       setLoading(false);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const placeOrder = useCallback(async (orderData) => {
     const response = await ordersService.placeOrder(orderData);
