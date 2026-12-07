@@ -78,6 +78,10 @@ export const extractListing = (response) => {
   return response.listing || response.data?.listing || response.data || response;
 };
 
+// PAUSED is the API's only unpublished state; drafts and paused listings are
+// the same thing. DRAFT is the table row's own status, used as a fallback.
+const UNPUBLISHED_STATUSES = ["PAUSED", "INACTIVE", "DRAFT"];
+
 /** Form values for the edit modal, from the API listing or else the table row. */
 export const toEditableProduct = (listing, fallback = {}) => {
   const safeListing = listing || {};
@@ -101,7 +105,7 @@ export const toEditableProduct = (listing, fallback = {}) => {
     ),
     negotiable: Boolean(safeListing.negotiable ?? fallback.negotiable ?? false),
     unit: safeListing.unit || fallback.unit || "KG",
-    status: statusValue === "PAUSED" || statusValue === "INACTIVE" ? "inactive" : "active",
+    status: UNPUBLISHED_STATUSES.includes(statusValue) ? "draft" : "active",
   };
 };
 
@@ -109,7 +113,7 @@ export const toEditableProduct = (listing, fallback = {}) => {
 export const toListingUpdate = (formValues) => ({
   ...formValues,
   ...(formValues.status && {
-    status: formValues.status === "inactive" ? "PAUSED" : "ACTIVE",
+    status: formValues.status === "draft" ? "PAUSED" : "ACTIVE",
   }),
 });
 

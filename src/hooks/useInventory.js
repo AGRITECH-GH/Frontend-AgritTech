@@ -25,12 +25,22 @@ const TAB_DEFINITIONS = [
 
 const matchesTab = (product, tabId) => tabId === ALL_TAB || product.status === tabId;
 
+const SEARCHABLE_FIELDS = ["name", "sku", "category"];
+
+const matchesSearch = (product, query) => {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return SEARCHABLE_FIELDS.some((field) =>
+    String(product[field] ?? "").toLowerCase().includes(needle),
+  );
+};
+
 const countByStatus = (products, status) =>
   products.filter((p) => p.status === status).length;
 
 /**
  * useInventory – the farmer's own listings as inventory rows, with tab
- * filtering, pagination, summary stats and write operations. Write
+ * filtering, search by name, SKU or category, pagination, summary stats and write operations. Write
  * operations reject on failure.
  */
 export const useInventory = () => {
@@ -40,6 +50,7 @@ export const useInventory = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [tabFilter, setTabFilter] = useState(ALL_TAB);
+  const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
@@ -70,8 +81,8 @@ export const useInventory = () => {
   }, [user, currentUserId]);
 
   const filteredProducts = useMemo(
-    () => products.filter((p) => matchesTab(p, tabFilter)),
-    [products, tabFilter],
+    () => products.filter((p) => matchesTab(p, tabFilter) && matchesSearch(p, searchQuery)),
+    [products, tabFilter, searchQuery],
   );
 
   const totalPages = Math.ceil(filteredProducts.length / INVENTORY_PAGE_SIZE);
@@ -96,6 +107,11 @@ export const useInventory = () => {
 
   const selectTab = (tabId) => {
     setTabFilter(tabId);
+    setCurrentPage(1);
+  };
+
+  const searchProducts = (query) => {
+    setSearchQuery(query);
     setCurrentPage(1);
   };
 
@@ -145,6 +161,8 @@ export const useInventory = () => {
     tabs,
     tabFilter,
     selectTab,
+    searchQuery,
+    searchProducts,
     currentPage,
     setCurrentPage,
     totalPages,

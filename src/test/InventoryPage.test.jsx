@@ -205,15 +205,11 @@ describe("Inventory page", () => {
 
     const editStock = async (productName, stock) => {
         await userEvent.click(within(rowFor(productName)).getByLabelText("Edit product"));
-        const stockInput = await waitFor(() => {
-            const input = document.querySelector('input[name="quantityAvailable"]');
-            expect(input).not.toBeNull();
-            return input;
-        });
+        const stockInput = await screen.findByLabelText("Quantity Available");
         await userEvent.clear(stockInput);
         await userEvent.type(stockInput, String(stock));
         await userEvent.click(screen.getByRole("button", { name: /save/i }));
-        await waitFor(() => expect(document.querySelector('input[name="quantityAvailable"]')).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     };
 
     test("setting stock to zero shows the product as out of stock", async () => {
@@ -241,5 +237,92 @@ describe("Inventory page", () => {
 
         expect(rowFor("Maize")).toHaveTextContent("80 kg");
         expect(rowFor("Eggs")).toHaveTextContent("40 crate");
+    });
+
+    const searchFor = (text) => userEvent.type(screen.getByLabelText("Search inventory"), text);
+
+    test("search filters the table by product name", async () => {
+        await renderInventory();
+
+        await searchFor("mai");
+
+        expect(screen.getByText("Maize")).toBeInTheDocument();
+        expect(screen.queryByText("Rice")).not.toBeInTheDocument();
+    });
+
+    test("search also matches SKU and category", async () => {
+        await renderInventory([MAIZE, listing("eggs-00001", { title: "Eggs", category: { name: "Poultry" } })]);
+
+        await searchFor("poultry");
+        expect(screen.getByText("Eggs")).toBeInTheDocument();
+        expect(screen.queryByText("Maize")).not.toBeInTheDocument();
+
+        await userEvent.clear(screen.getByLabelText("Search inventory"));
+        await searchFor("maize-00");
+        expect(screen.getByText("Maize")).toBeInTheDocument();
+        expect(screen.queryByText("Eggs")).not.toBeInTheDocument();
+    });
+
+    test("search goes back to the first page", async () => {
+        const many = Array.from({ length: 12 }, (_, i) => listing(`item-${String(i).padStart(5, "0")}`, { title: `Item ${i}` }));
+        await renderInventory(many);
+        await userEvent.click(screen.getByRole("button", { name: "2" }));
+
+        await searchFor("Item 1");
+
+        expect(screen.getByText("Item 1")).toBeInTheDocument();
+        expect(screen.getByText("Item 10")).toBeInTheDocument();
+    });
+
+    test("search with no matches says so", async () => {
+        await renderInventory();
+
+        await searchFor("cocoa");
+
+        expect(screen.getByText('No products match "cocoa"')).toBeInTheDocument();
+    });
+
+    const openEditor = async (productName) => {
+        await userEvent.click(within(rowFor(productName)).getByLabelText("Edit product"));
+        return screen.findByRole("dialog", { name: "Edit Product" });
+    };
+
+    test("the editor's fields are labelled", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
+        await renderInventory();
+
+        const editor = await openEditor("Maize");
+
+        expect(within(editor).getByLabelText("Product Name")).toHaveValue("Maize");
+        expect(within(editor).getByLabelText("Price Per Unit")).toHaveValue(12.5);
+        expect(within(editor).getByLabelText("Unit")).toHaveValue("KG");
+        expect(within(editor).getByLabelText("Price Negotiable")).not.toBeChecked();
+        expect(within(editor).getByRole("switch", { name: "Published" })).toBeChecked();
+    });
+
+    test("unpublishing a product in the editor saves it as a draft", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
+        await renderInventory();
+
+        const editor = await openEditor("Maize");
+        await userEvent.click(within(editor).getByRole("switch", { name: "Published" }));
+        await userEvent.click(within(editor).getByRole("button", { name: /save/i }));
+
+        expect(listingsService.updateListing).toHaveBeenCalledWith(
+            "maize-0001",
+            expect.objectContaining({ status: "PAUSED" }),
+        );
+        await waitFor(() => expect(rowFor("Maize")).toHaveTextContent("Draft"));
+        expect(within(rowFor("Maize")).getByText("Publish")).toBeInTheDocument();
+    });
+
+    test("a draft opens unpublished even when the latest listing can't be loaded", async () => {
+        listingsService.getListingById.mockRejectedValue(new Error("Network down"));
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        await renderInventory();
+
+        const editor = await openEditor("Beans");
+
+        expect(within(editor).getByRole("switch", { name: "Published" })).not.toBeChecked();
     });
 });

@@ -79,8 +79,12 @@ describe("applyProductUpdate", () => {
 });
 
 describe("edit payloads", () => {
-    test("toEditableProduct maps a paused listing to inactive", () => {
-        expect(toEditableProduct({ status: "PAUSED" }).status).toBe("inactive");
+    test("toEditableProduct maps a paused listing to draft", () => {
+        expect(toEditableProduct({ status: "PAUSED" }).status).toBe("draft");
+    });
+
+    test("toEditableProduct keeps a draft row a draft when there is no listing", () => {
+        expect(toEditableProduct(null, { id: "p1", status: "draft" }).status).toBe("draft");
     });
 
     test("toEditableProduct falls back to the table row's values", () => {
@@ -89,8 +93,8 @@ describe("edit payloads", () => {
         expect(result).toMatchObject({ id: "p1", title: "Maize", pricePerUnit: 12, quantityAvailable: 8 });
     });
 
-    test("toListingUpdate sends inactive as PAUSED", () => {
-        expect(toListingUpdate({ title: "Maize", status: "inactive" })).toEqual({ title: "Maize", status: "PAUSED" });
+    test("toListingUpdate sends draft as PAUSED", () => {
+        expect(toListingUpdate({ title: "Maize", status: "draft" })).toEqual({ title: "Maize", status: "PAUSED" });
     });
 
     test("toListingUpdate leaves a missing status out", () => {

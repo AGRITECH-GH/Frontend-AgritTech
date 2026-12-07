@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { X, Upload, AlertCircle } from "lucide-react";
 import { validateImageFiles } from "@/lib/utils";
+import { PRODUCT_UNITS } from "@/lib/inventoryProducts";
 import { logger } from "@/lib/logger";
 
 const toFormData = (product) => ({
@@ -24,6 +25,9 @@ const EditProductModal = ({
   isSaving,
 }) => {
   const [formData, setFormData] = useState(() => toFormData(product));
+  const fieldId = useId();
+  const idFor = (name) => `${fieldId}-${name}`;
+  const isPublished = formData.status === "active";
 
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [error, setError] = useState("");
@@ -49,7 +53,7 @@ const EditProductModal = ({
   const handleStatusToggle = () => {
     setFormData((prev) => ({
       ...prev,
-      status: prev.status === "active" ? "inactive" : "active",
+      status: prev.status === "active" ? "draft" : "active",
     }));
   };
 
@@ -121,12 +125,21 @@ const EditProductModal = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="max-h-96 w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idFor("heading")}
+        className="max-h-96 w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl"
+      >
         {/* ── Header ── */}
         <div className="mb-6 flex items-center justify-between border-b pb-4">
-          <h2 className="text-xl font-semibold text-gray-900">Edit Product</h2>
+          <h2 id={idFor("heading")} className="text-xl font-semibold text-gray-900">
+            Edit Product
+          </h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
           >
             <X className="h-5 w-5" />
@@ -144,11 +157,12 @@ const EditProductModal = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* ── Product Name ── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
+            <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("title")}>
               Product Name
             </label>
             <input
               type="text"
+              id={idFor("title")}
               name="title"
               value={formData.title}
               onChange={handleInputChange}
@@ -159,10 +173,11 @@ const EditProductModal = ({
 
           {/* ── Description ── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
+            <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("description")}>
               Description
             </label>
             <textarea
+              id={idFor("description")}
               name="description"
               value={formData.description}
               onChange={handleInputChange}
@@ -175,14 +190,15 @@ const EditProductModal = ({
           {/* ── Price & Quantity Row ── */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("pricePerUnit")}>
                 Price Per Unit
               </label>
               <div className="mt-1 flex items-center">
                 <span className="text-gray-500">₵</span>
                 <input
                   type="number"
-                  name="pricePerUnit"
+                  id={idFor("pricePerUnit")}
+              name="pricePerUnit"
                   value={formData.pricePerUnit}
                   onChange={handleInputChange}
                   step="0.01"
@@ -194,12 +210,13 @@ const EditProductModal = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("quantityAvailable")}>
                 Quantity Available
               </label>
               <input
                 type="number"
-                name="quantityAvailable"
+                id={idFor("quantityAvailable")}
+              name="quantityAvailable"
                 value={formData.quantityAvailable}
                 onChange={handleInputChange}
                 step="1"
@@ -210,12 +227,13 @@ const EditProductModal = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("minimumOrderQty")}>
                 Minimum Order Quantity
               </label>
               <input
                 type="number"
-                name="minimumOrderQty"
+                id={idFor("minimumOrderQty")}
+              name="minimumOrderQty"
                 value={formData.minimumOrderQty}
                 onChange={handleInputChange}
                 step="0.01"
@@ -228,15 +246,17 @@ const EditProductModal = ({
 
           <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-3">
             <div>
-              <p className="text-sm font-medium text-gray-900">
+              <label htmlFor={idFor("negotiable")} className="block text-sm font-medium text-gray-900">
                 Price Negotiable
-              </p>
-              <p className="text-xs text-gray-600">
+              </label>
+              <p id={idFor("negotiable-hint")} className="text-xs text-gray-600">
                 Allow buyers to negotiate this listing price.
               </p>
             </div>
             <input
               type="checkbox"
+              id={idFor("negotiable")}
+              aria-describedby={idFor("negotiable-hint")}
               name="negotiable"
               checked={!!formData.negotiable}
               onChange={handleInputChange}
@@ -246,46 +266,50 @@ const EditProductModal = ({
 
           {/* ── Unit Selection ── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
+            <label className="block text-sm font-medium text-gray-700" htmlFor={idFor("unit")}>
               Unit
             </label>
             <select
+              id={idFor("unit")}
               name="unit"
               value={formData.unit}
               onChange={handleInputChange}
               className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             >
-              <option value="KG">KG</option>
-              <option value="BAG">BAG</option>
-              <option value="CRATE">CRATE</option>
-              <option value="PIECE">PIECE</option>
-              <option value="LITRE">LITRE</option>
-              <option value="BUNDLE">BUNDLE</option>
+              {PRODUCT_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
             </select>
           </div>
 
           {/* ── Status Toggle ── */}
           <div className="flex items-center justify-between rounded-lg bg-gray-50 p-4">
             <div>
-              <p className="font-medium text-gray-900">Product Status</p>
-              <p className="text-sm text-gray-600">
-                {formData.status === "active"
-                  ? "Product is active and visible"
-                  : "Product is hidden from listings"}
+              <p id={idFor("status")} className="font-medium text-gray-900">
+                Published
+              </p>
+              <p id={idFor("status-hint")} className="text-sm text-gray-600">
+                {isPublished
+                  ? "Visible to buyers on the marketplace."
+                  : "Saved as a draft and hidden from buyers."}
               </p>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={isPublished}
+              aria-labelledby={idFor("status")}
+              aria-describedby={idFor("status-hint")}
               onClick={handleStatusToggle}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
-                formData.status === "active" ? "bg-green-500" : "bg-gray-300"
+                isPublished ? "bg-green-500" : "bg-gray-300"
               }`}
             >
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
-                  formData.status === "active"
-                    ? "translate-x-6"
-                    : "translate-x-1"
+                  isPublished ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>
@@ -293,11 +317,11 @@ const EditProductModal = ({
 
           {/* ── Image Upload ── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
+            <p className="block text-sm font-medium text-gray-700">
               Upload Images
-            </label>
+            </p>
             <div className="mt-2">
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 transition hover:border-primary hover:bg-gray-50">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-6 transition hover:border-primary hover:bg-gray-50 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
                 <Upload className="h-5 w-5 text-gray-600" />
                 <span className="text-sm text-gray-600">
                   Click to upload images or drag and drop
@@ -307,7 +331,7 @@ const EditProductModal = ({
                   multiple
                   accept="image/*"
                   onChange={handleFileChange}
-                  className="hidden"
+                  className="sr-only"
                   disabled={isUploading}
                 />
               </label>

@@ -7,6 +7,7 @@ const COLUMNS = ["Image", "Product Name", "Category", "Stock Level", "Price", "S
 /** The products table. Holds which row, if any, is asking to confirm a delete. */
 const InventoryTable = ({
   products,
+  emptyMessage,
   editingProductId,
   publishingProductId,
   onEdit,
@@ -54,7 +55,7 @@ const InventoryTable = ({
           ) : (
             <tr>
               <td colSpan={COLUMNS.length} className="px-4 py-8 text-center text-muted">
-                No products found
+                {emptyMessage}
               </td>
             </tr>
           )}

@@ -8,6 +8,7 @@ import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import EditProductModal from "@/components/dashboard/EditProductModal";
 import InventorySkeleton from "@/components/inventory/InventorySkeleton";
 import InventoryTabs from "@/components/inventory/InventoryTabs";
+import InventorySearch from "@/components/inventory/InventorySearch";
 import InventoryTable from "@/components/inventory/InventoryTable";
 import InventoryPagination from "@/components/inventory/InventoryPagination";
 import InventorySummary from "@/components/inventory/InventorySummary";
@@ -16,7 +17,6 @@ import { extractListing, toEditableProduct, toListingUpdate } from "@/lib/invent
 import { logger } from "@/lib/logger";
 
 const ADD_PRODUCT_PATH = "/farmer/inventory/add-product";
-const SEARCH_PLACEHOLDER = "Search inventory...";
 
 const toNavbarUser = (user) => ({
   name: user?.name || user?.fullName || "Farmer",
@@ -31,16 +31,14 @@ const PageHeader = () => (
 );
 
 const AddProductButton = ({ onClick }) => (
-  <div className="flex gap-3">
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-2 rounded-full bg-green-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-green-700"
-    >
-      <Plus className="h-4 w-4" />
-      Add Product
-    </button>
-  </div>
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex items-center gap-2 rounded-full bg-green-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-green-700"
+  >
+    <Plus className="h-4 w-4" />
+    Add Product
+  </button>
 );
 
 const Inventory = () => {
@@ -58,7 +56,7 @@ const Inventory = () => {
   if (inventory.loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar user={navbarUser} searchPlaceholder={SEARCH_PLACEHOLDER} />
+        <DashboardNavbar user={navbarUser} showSearch={false} />
         <InventorySkeleton />
       </div>
     );
@@ -131,7 +129,7 @@ const Inventory = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <DashboardNavbar user={navbarUser} searchPlaceholder={SEARCH_PLACEHOLDER} />
+      <DashboardNavbar user={navbarUser} showSearch={false} />
 
       <main className="container py-6 lg:py-8">
         <PageHeader />
@@ -142,11 +140,19 @@ const Inventory = () => {
             activeTab={inventory.tabFilter}
             onSelect={inventory.selectTab}
           />
-          <AddProductButton onClick={() => navigate(ADD_PRODUCT_PATH)} />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <InventorySearch value={inventory.searchQuery} onChange={inventory.searchProducts} />
+            <AddProductButton onClick={() => navigate(ADD_PRODUCT_PATH)} />
+          </div>
         </div>
 
         <InventoryTable
           products={inventory.paginatedProducts}
+          emptyMessage={
+            inventory.searchQuery.trim()
+              ? `No products match "${inventory.searchQuery.trim()}"`
+              : "No products found"
+          }
           editingProductId={editingProductId}
           publishingProductId={publishingProductId}
           onEdit={handleEdit}
