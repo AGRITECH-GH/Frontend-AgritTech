@@ -33,10 +33,6 @@ describe("useAgentRequests", () => {
 
     const { result } = renderHook(() => useAgentRequests());
 
-    await act(async () => {
-      await result.current.refreshRequests();
-    });
-
     await waitFor(() => {
       expect(result.current.requests).toHaveLength(1);
     });
@@ -60,9 +56,8 @@ describe("useAgentRequests", () => {
     });
 
     const { result } = renderHook(() => useAgentRequests());
-
-    await act(async () => {
-      await result.current.refreshRequests();
+    await waitFor(() => {
+      expect(result.current.requests).toHaveLength(1);
     });
 
     await act(async () => {

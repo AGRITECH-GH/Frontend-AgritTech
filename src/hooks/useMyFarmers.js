@@ -77,14 +77,10 @@ const normalizeFarmersList = (payload) => {
 export function useMyFarmers() {
   const [farmers, setFarmers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [loadingFarmers, setLoadingFarmers] = useState(false);
+  const [loadingFarmers, setLoadingFarmers] = useState(true);
   const [farmersLoadError, setFarmersLoadError] = useState("");
 
   useEffect(() => {
-    if (import.meta.env.MODE === "test") {
-      return;
-    }
-
     let cancelled = false;
 
     const loadFarmers = async () => {

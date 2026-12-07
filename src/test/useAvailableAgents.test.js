@@ -40,10 +40,6 @@ describe("useAvailableAgents", () => {
 
     const { result } = renderHook(() => useAvailableAgents());
 
-    await act(async () => {
-      await result.current.refreshAgents();
-    });
-
     await waitFor(() => {
       expect(result.current.agents).toHaveLength(1);
     });

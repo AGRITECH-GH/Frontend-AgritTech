@@ -67,10 +67,6 @@ export function useAgentRequests() {
   }, []);
 
   useEffect(() => {
-    if (import.meta.env.MODE === "test") {
-      return;
-    }
-
     loadRequests();
   }, [loadRequests]);
 

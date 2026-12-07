@@ -54,59 +54,6 @@ const MOCK_HUB_ACTIVITY = {
   mapZoom: 5,
 };
 
-const MOCK_FARMERS = [
-  {
-    id: 1,
-    name: "Amara Okafor",
-    registeredDate: "May 12, 2023",
-    location: "Enugu North",
-    status: "verified",
-    lastActivity: "2 hrs ago",
-    totalCommission: "₵1,240.50",
-    avatarUrl: null,
-  },
-  {
-    id: 2,
-    name: "John Dlamini",
-    registeredDate: "June 05, 2023",
-    location: "Western Cape",
-    status: "verified",
-    lastActivity: "Yesterday",
-    totalCommission: "₵892.20",
-    avatarUrl: null,
-  },
-  {
-    id: 3,
-    name: "Fatima Bello",
-    registeredDate: "Aug 20, 2023",
-    location: "Kano City Hub",
-    status: "processing",
-    lastActivity: "4 days ago",
-    totalCommission: "₵145.00",
-    avatarUrl: null,
-  },
-  {
-    id: 4,
-    name: "Kwame Asante",
-    registeredDate: "Jan 15, 2024",
-    location: "Accra Region",
-    status: "verified",
-    lastActivity: "3 hrs ago",
-    totalCommission: "₵2,102.75",
-    avatarUrl: null,
-  },
-  {
-    id: 5,
-    name: "Lindiwe Dube",
-    registeredDate: "Mar 03, 2024",
-    location: "Durban South",
-    status: "pending",
-    lastActivity: "1 week ago",
-    totalCommission: "₵0.00",
-    avatarUrl: null,
-  },
-];
-
 import {
   triggerCsvDownload,
   normalizeFarmer,
@@ -122,19 +69,15 @@ export function useAgentDashboard() {
   const [stats] = useState(MOCK_STATS);
   const [commissionTiers] = useState(MOCK_COMMISSION_TIERS);
   const [hubActivity] = useState(MOCK_HUB_ACTIVITY);
-  const [farmers, setFarmers] = useState(MOCK_FARMERS);
+  const [farmers, setFarmers] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [registeringFarmer, setRegisteringFarmer] = useState(false);
-  const [loadingFarmers, setLoadingFarmers] = useState(false);
+  const [loadingFarmers, setLoadingFarmers] = useState(true);
   const [farmersLoadError, setFarmersLoadError] = useState("");
 
 
 
   useEffect(() => {
-    if (import.meta.env.MODE === "test") {
-      return;
-    }
-
     let cancelled = false;
 
     const loadFarmers = async () => {
@@ -145,10 +88,7 @@ export function useAgentDashboard() {
         const response = await agentsService.getMyFarmers();
         if (cancelled) return;
 
-        const normalized = normalizeFarmersList(response);
-        if (normalized.length > 0) {
-          setFarmers(normalized);
-        }
+        setFarmers(normalizeFarmersList(response));
       } catch (err) {
         if (cancelled) return;
         setFarmersLoadError(
