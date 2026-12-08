@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 /**
- * Open/closed state for a dropdown that closes on a click outside its
- * container (put `ref` on it) and, if asked, on Escape.
+ * A dropdown that opens from a button: closes on a click outside its
+ * container (put `ref` on it) and on Escape, which returns focus to the
+ * button (put `triggerRef` on it). `menuId` ties the button to the panel.
  */
-export function useDropdownMenu({ closeOnEscape = false } = {}) {
+export function useDropdownMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const triggerRef = useRef(null);
+  const menuId = useId();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -14,15 +17,17 @@ export function useDropdownMenu({ closeOnEscape = false } = {}) {
       if (ref.current && !ref.current.contains(event.target)) setOpen(false);
     };
     const handleEscape = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
     };
     document.addEventListener("mousedown", handleClickOutside);
-    if (closeOnEscape) document.addEventListener("keydown", handleEscape);
+    document.addEventListener("keydown", handleEscape);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open, closeOnEscape]);
+  }, [open]);
 
-  return { open, ref, toggle: () => setOpen((prev) => !prev), close: () => setOpen(false) };
+  return { open, ref, triggerRef, menuId, toggle: () => setOpen((prev) => !prev), close: () => setOpen(false) };
 }

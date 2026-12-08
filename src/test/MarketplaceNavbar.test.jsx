@@ -1,12 +1,13 @@
 /**
- * The marketplace navbar (MarketplaceNavbar): cart count, the account menu and
- * signing in or out. Search has its own tests in NavbarSearch.test.jsx.
+ * The marketplace navbar: cart count, the account menu and logging in or
+ * out. Search has its own tests in NavbarSearch.test.jsx.
  */
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { cartService, getGuestCartCount } from "@/lib";
+import { notifyCartChanged } from "@/lib/cartService";
 import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
@@ -33,45 +34,53 @@ const renderAt = (entry, user = null) => {
   return userEvent.setup();
 };
 
-const ama = { id: "u1", fullName: "Ama Mensah", email: "ama@example.test" };
+const kwesi = { id: "u1", role: "BUYER", fullName: "Kwesi Appiah", email: "kwesi@example.test" };
+const ama = { id: "f1", role: "FARMER", fullName: "Ama Mensah", email: "ama@example.test" };
+const cartWith = (n) => ({ cart: { items: Array.from({ length: n }, (_, i) => ({ id: i })) } });
 
 beforeEach(() => {
   getGuestCartCount.mockReturnValue(0);
-  cartService.getCart.mockResolvedValue({ cart: { items: [] } });
+  cartService.getCart.mockResolvedValue(cartWith(0));
   logout.mockResolvedValue();
 });
 
 afterEach(() => vi.clearAllMocks());
 
-const cartLink = () => screen.getByRole("link", { name: /Cart/ });
+const cartLink = () => screen.getByRole("link", { name: /^Cart/ });
+const openMenu = (user, name) => user.click(screen.getByRole("button", { name: `Account menu for ${name}` }));
 
 describe("cart count", () => {
   test("a guest sees their stored cart and it follows changes", () => {
     getGuestCartCount.mockReturnValue(2);
     renderAt("/marketplace");
-    expect(cartLink()).toHaveTextContent("2");
+    expect(cartLink()).toHaveAccessibleName("Cart, 2 items");
     expect(cartService.getCart).not.toHaveBeenCalled();
 
-    getGuestCartCount.mockReturnValue(3);
+    getGuestCartCount.mockReturnValue(1);
     act(() => window.dispatchEvent(new CustomEvent("guest-cart:changed")));
-    expect(cartLink()).toHaveTextContent("3");
+    expect(cartLink()).toHaveAccessibleName("Cart, 1 item");
   });
 
-  test("a signed-in buyer sees how many items their cart holds", async () => {
-    cartService.getCart.mockResolvedValue({ cart: { items: [{ id: 1 }, { id: 2 }, { id: 3 }] } });
-    renderAt("/marketplace", ama);
+  test("a buyer's count reloads whenever their cart changes", async () => {
+    cartService.getCart.mockResolvedValue(cartWith(3));
+    renderAt("/marketplace", kwesi);
     await waitFor(() => expect(cartLink()).toHaveTextContent("3"));
+
+    cartService.getCart.mockResolvedValue(cartWith(0));
+    act(() => notifyCartChanged());
+    await waitFor(() => expect(cartLink()).toHaveAccessibleName("Cart"));
+    expect(cartLink()).toHaveTextContent(/^$/);
   });
 
-  test("shows 99+ past 99 and nothing for an empty cart", async () => {
+  test("shows 99+ past 99", async () => {
     cartService.getCart.mockResolvedValue({ items: Array.from({ length: 120 }, (_, i) => ({ id: i })) });
-    renderAt("/marketplace", ama);
+    renderAt("/marketplace", kwesi);
     await waitFor(() => expect(cartLink()).toHaveTextContent("99+"));
   });
 
-  test("an empty or unreadable cart shows no count", async () => {
+  test("an unreadable cart shows no count", async () => {
     cartService.getCart.mockRejectedValue(new Error("down"));
-    renderAt("/marketplace", ama);
+    renderAt("/marketplace", kwesi);
     await waitFor(() => expect(cartService.getCart).toHaveBeenCalled());
     expect(cartLink()).toHaveTextContent(/^$/);
     expect(cartLink()).toHaveAttribute("href", "/cart");
@@ -79,55 +88,79 @@ describe("cart count", () => {
 });
 
 describe("account", () => {
-  test("a guest can sign in and come back to the page", async () => {
-    const user = renderAt("/marketplace/l1?tab=reviews");
-    await user.click(screen.getByRole("button", { name: "Sign In" }));
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/login\?redirect=/);
-    expect(decodeURIComponent(screen.getByTestId("location").textContent)).toContain("/marketplace/l1?tab=reviews");
+  test("a guest can log in and come back to the page", () => {
+    renderAt("/marketplace/l1?tab=reviews");
+    const login = screen.getByRole("link", { name: "Log in" });
+    expect(decodeURIComponent(login.getAttribute("href"))).toBe("/login?redirect=/marketplace/l1?tab=reviews");
   });
 
   test("shows the buyer's initial, or their photo", () => {
-    renderAt("/marketplace", ama);
-    expect(screen.getByText("A")).toBeInTheDocument();
-    expect(screen.getByText("Ama Mensah")).toBeInTheDocument();
+    renderAt("/marketplace", kwesi);
+    expect(screen.getByText("K")).toBeInTheDocument();
+    expect(screen.getByText("Kwesi Appiah")).toBeInTheDocument();
   });
 
   test("shows the photo when there is one", () => {
-    renderAt("/marketplace", { ...ama, profilePhotoUrl: "https://example.test/ama.jpg" });
-    expect(screen.getByAltText("Ama Mensah")).toHaveAttribute("src", "https://example.test/ama.jpg");
+    renderAt("/marketplace", { ...kwesi, profilePhotoUrl: "https://example.test/k.jpg" });
+    expect(document.querySelector('img[src="https://example.test/k.jpg"]')).toBeInTheDocument();
   });
 
-  test("the menu links to the account, orders and messages", async () => {
-    const user = renderAt("/marketplace", ama);
-    await user.click(screen.getByRole("button", { name: /Ama Mensah/ }));
+  test("the menu has a name, says when it's open, and links to the account", async () => {
+    const user = renderAt("/marketplace", kwesi);
+    const button = screen.getByRole("button", { name: "Account menu for Kwesi Appiah" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
 
-    expect(screen.getByText("ama@example.test")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "My Account" })).toHaveAttribute("href", "/profile");
-    expect(screen.getByRole("link", { name: "My Orders" })).toHaveAttribute("href", "/orders");
+    expect(screen.getByText("kwesi@example.test")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Your profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "Your orders" })).toHaveAttribute("href", "/orders");
     expect(screen.getByRole("link", { name: "Messages" })).toHaveAttribute("href", "/messages");
+    expect(screen.queryByRole("link", { name: "Your dashboard" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("link", { name: "My Orders" }));
+    await user.click(screen.getByRole("link", { name: "Your orders" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/orders");
-    expect(screen.queryByRole("link", { name: "My Account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Your profile" })).not.toBeInTheDocument();
   });
 
-  test("a click elsewhere closes the menu", async () => {
+  test("a farmer gets a way back to their dashboard", async () => {
     const user = renderAt("/marketplace", ama);
-    await user.click(screen.getByRole("button", { name: /Ama Mensah/ }));
+    await openMenu(user, "Ama Mensah");
+    expect(screen.getByRole("link", { name: "Your dashboard" })).toHaveAttribute("href", "/farmer/dashboard");
+  });
+
+  test("Escape or a click elsewhere closes the menu", async () => {
+    const user = renderAt("/marketplace", kwesi);
+    await openMenu(user, "Kwesi Appiah");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("link", { name: "Your profile" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Account menu for Kwesi Appiah" })).toHaveFocus();
+
+    await openMenu(user, "Kwesi Appiah");
     await user.click(screen.getByTestId("location"));
-    expect(screen.queryByRole("link", { name: "My Account" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Your profile" })).not.toBeInTheDocument();
   });
 
-  test("signing out goes to the login page", async () => {
-    const user = renderAt("/marketplace", ama);
-    await user.click(screen.getByRole("button", { name: /Ama Mensah/ }));
-    await user.click(screen.getByRole("button", { name: "Sign Out" }));
-    expect(logout).toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/login$/));
+  test("logging out shows it's working, then goes to the login page", async () => {
+    let finish;
+    logout.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = renderAt("/marketplace", kwesi);
+    await openMenu(user, "Kwesi Appiah");
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    expect(screen.getByRole("button", { name: "Logging out…" })).toBeDisabled();
+
+    await act(async () => finish());
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/login$/);
   });
 
-  test("the logo goes home", () => {
+  test("the logo opens the marketplace", () => {
     renderAt("/cart");
-    expect(screen.getByRole("link", { name: /FarmBridge/ })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "FarmBridge marketplace" })).toHaveAttribute("href", "/marketplace");
+  });
+
+  test("the trust strip uses words, not emoji", () => {
+    renderAt("/marketplace");
+    expect(screen.getByText("Cash on delivery available")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });

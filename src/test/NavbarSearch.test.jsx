@@ -74,6 +74,6 @@ describe("Navbar search", () => {
         renderAt("/marketplace");
         expect(screen.queryByText(/organic/i)).not.toBeInTheDocument();
         expect(screen.queryByText(/nationwide delivery/i)).not.toBeInTheDocument();
-        expect(screen.getByText(/Cash on Delivery Available/)).toBeInTheDocument();
+        expect(screen.getByText(/Cash on delivery available/)).toBeInTheDocument();
     });
 });

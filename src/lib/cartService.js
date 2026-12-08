@@ -1,26 +1,31 @@
 // Cart API Service
 import api from "./api";
 
+/** Fired on window after the signed-in buyer's cart changes on the server. */
+export const CART_CHANGED_EVENT = "cart:changed";
+
+export const notifyCartChanged = () => window.dispatchEvent(new CustomEvent(CART_CHANGED_EVENT));
+
+const thenNotify = (request) =>
+  request.then((response) => {
+    notifyCartChanged();
+    return response;
+  });
+
 const cartService = {
   /**
    * Get user's cart
    * @returns {Promise} { cart }
    */
-  getCart: () =>
-    api.apiFetch("/api/cart", {
-      method: "GET",
-    }),
+  getCart: () => api.apiFetch("/api/cart", { method: "GET" }),
 
   /**
-   * Add item to cart
+   * Add item to cart, or change its quantity
    * @param {Object} data - { listingId, quantity }
    * @returns {Promise}
    */
   addItemToCart: (data) =>
-    api.apiFetch("/api/cart/items", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
+    thenNotify(api.apiFetch("/api/cart/items", { method: "POST", body: JSON.stringify(data) })),
 
   /**
    * Remove item from cart
@@ -28,27 +33,19 @@ const cartService = {
    * @returns {Promise}
    */
   removeItemFromCart: (listingId) =>
-    api.apiFetch(`/api/cart/items/${listingId}`, {
-      method: "DELETE",
-    }),
+    thenNotify(api.apiFetch(`/api/cart/items/${listingId}`, { method: "DELETE" })),
 
   /**
    * Clear entire cart
    * @returns {Promise}
    */
-  clearCart: () =>
-    api.apiFetch("/api/cart", {
-      method: "DELETE",
-    }),
+  clearCart: () => thenNotify(api.apiFetch("/api/cart", { method: "DELETE" })),
 
   /**
    * Validate cart before checkout
    * @returns {Promise} { valid, issues?, total }
    */
-  validateCart: () =>
-    api.apiFetch("/api/cart/validate", {
-      method: "GET",
-    }),
+  validateCart: () => api.apiFetch("/api/cart/validate", { method: "GET" }),
 };
 
 export default cartService;

@@ -1,16 +1,16 @@
-/** The name and avatar DashboardNavbar shows for the signed-in user. */
-export const toNavbarUser = (user) => ({
-  name: user?.name || user?.fullName || "Farmer",
-  avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-});
-
-/** The initial, name, photo and email the marketplace navbar shows. */
-export const toAccountUser = (user) => ({
-  initial: (user?.fullName?.[0] || user?.firstName?.[0] || user?.name?.[0] || user?.email?.[0] || "U").toUpperCase(),
-  name: user?.fullName || user?.firstName || user?.name || user?.email?.split("@")[0] || "Account",
-  avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || user?.profileImage || user?.photoUrl || null,
-  email: user?.email,
-});
+/**
+ * How both navbars show the signed-in person: their name, the initial for
+ * their avatar when there's no photo, and their email.
+ */
+export const toAccountUser = (user) => {
+  const name = user?.fullName || user?.name || user?.firstName || user?.email?.split("@")[0] || "";
+  return {
+    name: name || "Your account",
+    initial: name ? name[0].toUpperCase() : "",
+    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || user?.profileImage || user?.photoUrl || null,
+    email: user?.email || "",
+  };
+};
 
 /** How many lines a cart response holds, whichever shape it came in. */
 export const countCartItems = (response) => {

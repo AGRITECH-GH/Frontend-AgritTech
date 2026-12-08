@@ -12,7 +12,7 @@ export default function MarketplaceSearchForm() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search..."
+          placeholder="Search produce…"
           aria-label="Search the marketplace"
           className="min-w-0 flex-1 bg-transparent pl-1.5 text-sm text-gray-700 outline-none placeholder:text-gray-400 sm:pl-2"
         />
