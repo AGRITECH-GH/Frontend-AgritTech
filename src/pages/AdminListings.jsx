@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useAuth } from "@/context/useAuth";
 import { getPrimaryListingImageUrl, listingsService } from "@/lib";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { logger } from "@/lib/logger";
@@ -67,7 +66,6 @@ const getPagination = (response, fallbackPage, fallbackLimit, totalItems) => {
 };
 
 const AdminListings = () => {
-  const { user: authUser } = useAuth();
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -89,15 +87,6 @@ const AdminListings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const sidebarAdmin = {
-    name: authUser?.fullName || authUser?.name || authUser?.username || "Admin",
-    email: authUser?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      null,
-  };
 
   const queryParams = useMemo(
     () => ({
@@ -165,7 +154,7 @@ const AdminListings = () => {
 
   if (loading) {
     return (
-      <AdminLayout admin={sidebarAdmin}>
+      <AdminLayout>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mb-6 pl-12 lg:pl-0">
             <h1 className="text-2xl font-bold text-foreground">All Listings</h1>
@@ -180,7 +169,7 @@ const AdminListings = () => {
   }
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-6 pl-12 lg:pl-0">
           <h1 className="text-2xl font-bold text-foreground">All Listings</h1>

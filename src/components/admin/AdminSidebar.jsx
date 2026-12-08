@@ -16,6 +16,7 @@ import {
 import logo from "@/assets/logo.svg";
 import { useAuth } from "@/context/useAuth";
 import { logger } from "@/lib/logger";
+import { toSidebarAdmin } from "@/lib/sidebarAdmin";
 
 
 const navItems = [
@@ -35,7 +36,7 @@ const navItems = [
 /**
  * AdminSidebar – collapsible left sidebar for the admin portal.
  *
- * @param {{ admin: { name: string, email: string, avatarUrl: string|null } }} props
+ * Shows the signed-in admin from the auth context.
  */
 const AdminNavContent = ({ admin, onNavigate }) => {
   const navigate = useNavigate();
@@ -173,7 +174,9 @@ const AdminNavContent = ({ admin, onNavigate }) => {
   );
 };
 
-const AdminSidebar = ({ admin }) => {
+const AdminSidebar = () => {
+  const { user } = useAuth();
+  const admin = toSidebarAdmin(user);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (

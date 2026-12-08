@@ -1,4 +1,3 @@
-import { useAuth } from "@/context/useAuth";
 import AdminLayout from "@/components/admin/AdminLayout";
 import KycPageHeader from "@/components/admin/kyc/KycPageHeader";
 import KycQueueControls from "@/components/admin/kyc/KycQueueControls";
@@ -18,21 +17,11 @@ import { useKycDecisions } from "@/hooks/useKycDecisions";
 import { countSubmittedOn } from "@/lib/kycSubmissions";
 
 const AdminKYC = () => {
-  const { user: authUser } = useAuth();
   const feedback = useKycFeedback();
   const queue = useKycQueue();
   const details = useKycDetails(queue.selectedId, feedback);
   const decisions = useKycDecisions({ queue, details, feedback });
 
-  const sidebarAdmin = {
-    name: authUser?.fullName || authUser?.name || authUser?.username || "Admin",
-    email: authUser?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      null,
-  };
 
   const selected = details.submission;
   const selectedDelivery = selected ? decisions.deliveryFor(selected) : null;
@@ -44,7 +33,7 @@ const AdminKYC = () => {
   };
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <KycPageHeader
           onSearch={queue.search}

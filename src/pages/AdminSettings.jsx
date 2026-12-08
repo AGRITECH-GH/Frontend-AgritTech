@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "@/context/useAuth";
 import { adminService } from "@/lib";
 import AdminLayout from "@/components/admin/AdminLayout";
 import Skeleton from "@/components/ui/skeleton";
@@ -23,7 +22,6 @@ const getCategoryId = (category) =>
   String(category?.id || category?._id || "").trim();
 
 const AdminSettings = () => {
-  const { user: authUser } = useAuth();
 
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
@@ -53,15 +51,6 @@ const AdminSettings = () => {
   const [updateSuccess, setUpdateSuccess] = useState("");
   const [editingCategoryId, setEditingCategoryId] = useState("");
 
-  const sidebarAdmin = {
-    name: authUser?.fullName || authUser?.name || authUser?.username || "Admin",
-    email: authUser?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      null,
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -209,7 +198,7 @@ const AdminSettings = () => {
   };
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-6 rounded-2xl border border-border/60 bg-gradient-to-r from-emerald-50 to-white p-5 pl-12 shadow-sm lg:pl-5">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">

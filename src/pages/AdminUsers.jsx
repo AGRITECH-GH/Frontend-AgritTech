@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { useAuth } from "@/context/useAuth";
 import { adminService } from "@/lib";
 import AdminLayout from "@/components/admin/AdminLayout";
 import Skeleton from "@/components/ui/skeleton";
@@ -96,7 +95,6 @@ const roleBadgeClass = (role) => {
 };
 
 const AdminUsers = () => {
-  const { user: authUser } = useAuth();
   const [searchParams] = useSearchParams();
   const initialSearch =
     searchParams.get("q") || searchParams.get("sellerId") || "";
@@ -128,15 +126,6 @@ const AdminUsers = () => {
     isVerified: false,
   });
 
-  const sidebarAdmin = {
-    name: authUser?.fullName || authUser?.name || authUser?.username || "Admin",
-    email: authUser?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      null,
-  };
 
   const queryParams = useMemo(
     () => ({
@@ -315,7 +304,7 @@ const AdminUsers = () => {
 
   if (loading) {
     return (
-      <AdminLayout admin={sidebarAdmin}>
+      <AdminLayout>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mb-6 pl-12 lg:pl-0">
             <h1 className="text-2xl font-bold text-foreground">
@@ -332,7 +321,7 @@ const AdminUsers = () => {
   }
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-6 pl-12 lg:pl-0">
           <h1 className="text-2xl font-bold text-foreground">

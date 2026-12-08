@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
-import { useAuth } from "@/context/useAuth";
 import { useToast } from "@/context/useToast";
 import AdminLayout from "@/components/admin/AdminLayout";
 import * as disputesService from "@/lib/disputesService";
@@ -9,7 +8,6 @@ const STATUS_FILTERS = ["", "OPEN", "UNDER_REVIEW", "RESOLVED", "REJECTED"];
 const MEDIATION_ACTIONS = ["UNDER_REVIEW", "RESOLVED", "REJECTED"];
 
 export default function AdminDisputes() {
-  const { user } = useAuth();
   const toast = useToast();
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
@@ -19,11 +17,6 @@ export default function AdminDisputes() {
   const [pendingAction, setPendingAction] = useState(null);
   const [noteInput, setNoteInput] = useState("");
 
-  const sidebarAdmin = {
-    name: user?.fullName || "Admin",
-    email: user?.email || "",
-    avatarUrl: user?.profilePhotoUrl || null,
-  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,7 +64,7 @@ export default function AdminDisputes() {
   };
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="container py-6 lg:py-8">
         <section className="mb-6 rounded-2xl border border-border/60 bg-white p-6 shadow-sm">
           <h1 className="text-2xl font-semibold">Dispute Mediation Queue</h1>

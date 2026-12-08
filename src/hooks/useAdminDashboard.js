@@ -6,12 +6,6 @@ import { logger } from "@/lib/logger";
 // Defaults shown until the API responds
 // ---------------------------------------------------------------------------
 
-const DEFAULT_ADMIN = {
-  name: "Super Admin",
-  email: "admin@agrimarket.io",
-  avatarUrl: null,
-};
-
 const DEFAULT_STATS = [
   {
     id: "users",
@@ -57,7 +51,6 @@ import {
 const PAGE_SIZE = 3;
 
 export function useAdminDashboard() {
-  const [admin] = useState(DEFAULT_ADMIN);
   const [stats, setStats] = useState(DEFAULT_STATS);
   const [chartData, setChartData] = useState(DEFAULT_CHART_DATA);
   const [regionalFocus, setRegionalFocus] = useState(DEFAULT_REGIONAL_FOCUS);
@@ -248,7 +241,6 @@ export function useAdminDashboard() {
   };
 
   return {
-    admin,
     stats,
     loadingStats,
     statsError,
