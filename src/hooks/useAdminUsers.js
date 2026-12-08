@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { adminService } from "@/lib";
+import { logger } from "@/lib/logger";
+import {
+  DEFAULT_PAGE_SIZE,
+  EMPTY_FILTERS,
+  extractUsers,
+  getUsersPagination,
+  normalizeUser,
+  toUsersQuery,
+} from "@/lib/adminUsers";
+
+/**
+ * One page of users for the current filters, plus local updates after
+ * an admin edits or deletes someone.
+ */
+export const useAdminUsers = ({ initialSearch = "" } = {}) => {
+  const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: initialSearch });
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+
+  const [users, setUsers] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const response = await adminService.getAllUsers(toUsersQuery({ filters, page, limit }));
+        if (cancelled) return;
+
+        const normalizedUsers = extractUsers(response).map(normalizeUser);
+        setUsers(normalizedUsers);
+        setPagination(getUsersPagination(response, page, limit, normalizedUsers.length));
+      } catch (err) {
+        logger.error("Failed to load users:", err);
+        if (!cancelled) {
+          setError(err.message || "Failed to load users.");
+          setUsers([]);
+          setPagination({ page, limit, total: 0, totalPages: 1 });
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [filters, page, limit]);
+
+  const setFilter = (name, value) => setFilters((current) => ({ ...current, [name]: value }));
+
+  const changePageSize = (size) => {
+    setLimit(size);
+    setPage(1);
+  };
+
+  const clearFilters = () => {
+    setFilters(EMPTY_FILTERS);
+    setPage(1);
+    setLimit(DEFAULT_PAGE_SIZE);
+  };
+
+  const previousPage = () => setPage((current) => Math.max(1, current - 1));
+  const nextPage = () => setPage((current) => Math.min(pagination.totalPages || 1, current + 1));
+
+  const patchUser = (userId, changes) =>
+    setUsers((current) => current.map((item) => (item.id === userId ? { ...item, ...changes } : item)));
+
+  const removeUser = (userId) => {
+    setUsers((current) => current.filter((item) => item.id !== userId));
+    setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+  };
+
+  return {
+    filters,
+    setFilter,
+    limit,
+    changePageSize,
+    applyFilters: () => setPage(1),
+    clearFilters,
+    previousPage,
+    nextPage,
+    users,
+    pagination,
+    loading,
+    error,
+    patchUser,
+    removeUser,
+  };
+};
