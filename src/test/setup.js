@@ -9,3 +9,8 @@ if (!window.matchMedia) {
         removeEventListener: () => {},
     });
 }
+
+// jsdom has no layout, so it leaves scrollIntoView out.
+if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = vi.fn();
+}

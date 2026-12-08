@@ -10,8 +10,8 @@ export default function MarketplaceHero() {
           Fresh Produce and Farm Goods
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-muted md:text-base">
-          Browse verified listings, compare offers, and buy directly from
-          trusted farmers.
+          Browse listings, compare offers, and buy directly from farmers
+          across Ghana.
         </p>
       </div>
     </section>

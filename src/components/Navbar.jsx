@@ -48,13 +48,14 @@ const Navbar = ({ minimal = false }) => {
   const [scrolled, setScrolled] = useState(false);
 
   // Marketplace-specific state
-  const [search, setSearch] = useState(() => {
-    if (minimal) {
-      const params = new URLSearchParams(location.search);
-      return params.get("search") || "";
-    }
-    return "";
-  });
+  // The search box follows the address, so clearing a search elsewhere empties it.
+  const urlSearch = minimal ? new URLSearchParams(location.search).get("search") || "" : "";
+  const [search, setSearch] = useState(urlSearch);
+  const [searchFor, setSearchFor] = useState(urlSearch);
+  if (searchFor !== urlSearch) {
+    setSearchFor(urlSearch);
+    setSearch(urlSearch);
+  }
   const [cartCount, setCartCount] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
@@ -126,16 +127,20 @@ const Navbar = ({ minimal = false }) => {
     scrollToSection(id);
   };
 
+  // On the marketplace a search keeps the other filters; elsewhere it starts fresh.
   const handleSearch = (e) => {
     e.preventDefault();
-    const params = new URLSearchParams(location.search);
+    const params = new URLSearchParams(
+      location.pathname === "/marketplace" ? location.search : "",
+    );
     if (search.trim()) {
       params.set("search", search.trim());
     } else {
       params.delete("search");
     }
-    params.set("page", "1");
-    navigate(`/?${params.toString()}`);
+    params.delete("page");
+    const query = params.toString();
+    navigate(`/marketplace${query ? `?${query}` : ""}`);
     setOpen(false);
   };
 
@@ -174,10 +179,9 @@ const Navbar = ({ minimal = false }) => {
         {/* Trust strip */}
         <div className="hidden bg-[#112b11] py-2 sm:block">
           <div className="mx-auto flex max-w-7xl items-center justify-center gap-6 px-4 text-xs text-white/60 sm:px-6 lg:px-8">
-            <span className="hidden sm:block">🌱 100% Organic Produce</span>
             <span>🤝 Direct from Farmers</span>
-            <span className="hidden sm:block">🔒 Secure Payments</span>
-            <span className="hidden lg:block">🚚 Fast Nationwide Delivery</span>
+            <span className="hidden sm:block">🔒 Secure Payments with Paystack</span>
+            <span className="hidden lg:block">💵 Cash on Delivery Available</span>
           </div>
         </div>
 
@@ -201,6 +205,7 @@ const Navbar = ({ minimal = false }) => {
 
             {/* Search bar */}
             <form
+              role="search"
               onSubmit={handleSearch}
               className="mx-2 flex w-full max-w-[185px] flex-1 sm:mx-4 sm:max-w-none"
             >
@@ -211,6 +216,7 @@ const Navbar = ({ minimal = false }) => {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search..."
+                  aria-label="Search the marketplace"
                   className="min-w-0 flex-1 bg-transparent pl-1.5 text-sm text-gray-700 outline-none placeholder:text-gray-400 sm:pl-2"
                 />
                 <button

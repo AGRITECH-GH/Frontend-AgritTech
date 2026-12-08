@@ -1,4 +1,12 @@
 import {
+  countActiveFilters,
+  describeListingPrice,
+  describeMinimumOrder,
+  formatUnit,
+  getSortOptions,
+  isSoldOut,
+  readMarketplaceParams,
+  toMarketplaceSearch,
   describePriceRangeProblem,
   readListingsPage,
   sortListings,
@@ -84,5 +92,70 @@ describe("extractCategories", () => {
     expect(extractCategories({ data: { items: list } })).toBe(list);
     expect(extractCategories({ data: list })).toBe(list);
     expect(extractCategories(null)).toEqual([]);
+  });
+});
+
+describe("marketplace address", () => {
+  test("reads search, filters, page and sort", () => {
+    expect(readMarketplaceParams("?search=%20okra%20&category=c1&region=Oti&minPrice=2&maxPrice=9.5&page=3&sort=price-asc")).toEqual({
+      search: "okra",
+      filters: { category: "c1", region: "Oti", minPrice: "2", maxPrice: "9.5" },
+      page: 3,
+      sort: "price-asc",
+    });
+  });
+
+  test("falls back to defaults for nonsense", () => {
+    expect(readMarketplaceParams("?minPrice=abc&maxPrice=-1&page=0&sort=random")).toEqual({
+      search: "",
+      filters: { category: "", region: "", minPrice: "", maxPrice: "" },
+      page: 1,
+      sort: "newest",
+    });
+  });
+
+  test("writes only what differs from the defaults, and reads back the same", () => {
+    expect(toMarketplaceSearch({})).toBe("");
+    const view = { search: "okra", filters: { category: "", region: "Oti", minPrice: "", maxPrice: "9" }, page: 2, sort: "price-desc" };
+    const search = toMarketplaceSearch(view);
+    expect(search).toBe("?search=okra&region=Oti&maxPrice=9&page=2&sort=price-desc");
+    expect(readMarketplaceParams(search)).toEqual(view);
+  });
+
+  test("counts filters that narrow results", () => {
+    expect(countActiveFilters({ category: "c", region: "", minPrice: "1", maxPrice: "" })).toBe(2);
+  });
+});
+
+describe("getSortOptions", () => {
+  test("marks price sorts as page-only when there are more pages", () => {
+    expect(getSortOptions(1).map((o) => o.label)).toEqual(["Newest", "Price: Low to High", "Price: High to Low"]);
+    expect(getSortOptions(2).map((o) => o.label)).toEqual([
+      "Newest",
+      "Price: Low to High (this page)",
+      "Price: High to Low (this page)",
+    ]);
+  });
+});
+
+describe("listing card wording", () => {
+  test("prices per unit in plain words", () => {
+    expect(formatUnit("KG")).toBe("kg");
+    expect(formatUnit("LITRE")).toBe("litre");
+    expect(formatUnit("")).toBe("");
+    expect(describeListingPrice({ pricePerUnit: "1250", unit: "BAG" })).toBe("GH₵1,250.00 / bag");
+    expect(describeListingPrice({ pricePerUnit: "3" })).toBe("GH₵3.00");
+  });
+
+  test("names a minimum order only when there is one", () => {
+    expect(describeMinimumOrder({ minimumOrderQty: "5", unit: "CRATE" })).toBe("Min. order 5 crate");
+    expect(describeMinimumOrder({ minimumOrderQty: "1", unit: "KG" })).toBe("");
+    expect(describeMinimumOrder({})).toBe("");
+  });
+
+  test("calls a listing sold out only when its stock is known to be gone", () => {
+    expect(isSoldOut({ quantityAvailable: "0" })).toBe(true);
+    expect(isSoldOut({ quantityAvailable: "0.5" })).toBe(false);
+    expect(isSoldOut({})).toBe(false);
   });
 });

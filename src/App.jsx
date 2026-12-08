@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/context/AuthContext";
 import { useAuth } from "@/context/useAuth";
 import Loader from "@/components/ui/loader";
@@ -19,6 +19,7 @@ const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const VerifyEmailChange = lazy(() => import("@/pages/VerifyEmailChange"));
 const GoogleAuthSuccess = lazy(() => import("@/pages/GoogleAuthSuccess"));
 const CompleteRoleSetup = lazy(() => import("@/pages/CompleteRoleSetup"));
+import HomeRedirect from "@/components/HomeRedirect";
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const Features = lazy(() => import("@/pages/Features"));
 const Pricing = lazy(() => import("@/pages/Pricing"));
@@ -58,7 +59,7 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Marketplace | FarmBridge Ghana"
-        description="Browse fresh produce, pantry goods, dairy, and livestock from verified sellers across Ghana."
+        description="Browse fresh produce, pantry goods, dairy, and livestock from farmers and sellers across Ghana."
         canonicalPath="/marketplace"
       />
     );
@@ -68,7 +69,7 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Marketplace | FarmBridge Ghana"
-        description="Browse fresh produce, pantry goods, dairy, and livestock from verified sellers across Ghana."
+        description="Browse fresh produce, pantry goods, dairy, and livestock from farmers and sellers across Ghana."
         canonicalPath="/"
       />
     );
@@ -98,7 +99,7 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Create Account | FarmBridge Ghana"
-        description="Create a FarmBridge account to buy, sell, and connect with verified agents and farmers."
+        description="Create a FarmBridge account to buy, sell, and connect with farmers and field agents."
         canonicalPath="/signup"
       />
     );
@@ -181,7 +182,7 @@ function AppRoutes() {
           <ErrorBoundary>
             <Routes>
           {/* Public routes */}
-            <Route path="/" element={<Navigate to="/marketplace" replace />} />
+            <Route path="/" element={<HomeRedirect />} />
           <Route
             path="/signup"
             element={

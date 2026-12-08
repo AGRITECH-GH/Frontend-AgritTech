@@ -2,7 +2,7 @@
  * Marketplace browsing: the filters a buyer applies, the request they turn
  * into, the API's paging, sorting and the page's structured data.
  */
-import { getListingId, getListingTitle } from "@/lib/listingDetails";
+import { formatListingPrice, getAvailableStock, getListingId, getListingTitle, isInStock } from "@/lib/listingDetails";
 
 export const MARKETPLACE_PAGE_SIZE = 12;
 
@@ -11,6 +11,20 @@ export const SORT_OPTIONS = [
   { value: "price-asc", label: "Price: Low to High" },
   { value: "price-desc", label: "Price: High to Low" },
 ];
+
+const DEFAULT_SORT = "newest";
+const SORT_VALUES = new Set(SORT_OPTIONS.map(({ value }) => value));
+
+/**
+ * The server always pages newest first, so a price sort can only reorder
+ * the page in view. With more than one page the options say so.
+ */
+export const getSortOptions = (totalPages) =>
+  totalPages > 1
+    ? SORT_OPTIONS.map((option) =>
+        option.value === DEFAULT_SORT ? option : { ...option, label: `${option.label} (this page)` },
+      )
+    : SORT_OPTIONS;
 
 export const EMPTY_FILTERS = { category: "", region: "", minPrice: "", maxPrice: "" };
 
@@ -47,6 +61,89 @@ export const describePriceRangeProblem = ({ minPrice, maxPrice }) => {
     return "Minimum price cannot be greater than maximum price";
   }
   return "";
+};
+
+const readPrice = (value) => {
+  const text = String(value || "").trim();
+  const amount = parseFloat(text);
+  return text && Number.isFinite(amount) && amount >= 0 ? text : "";
+};
+
+const readPage = (value) => {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+};
+
+/**
+ * Everything the marketplace shows, read from its address: search, filters,
+ * page and sort. Values that make no sense fall back to the defaults.
+ */
+export const readMarketplaceParams = (search) => {
+  const params = new URLSearchParams(search);
+  const sort = params.get("sort");
+  return {
+    search: (params.get("search") || "").trim(),
+    filters: {
+      category: params.get("category") || "",
+      region: params.get("region") || "",
+      minPrice: readPrice(params.get("minPrice")),
+      maxPrice: readPrice(params.get("maxPrice")),
+    },
+    page: readPage(params.get("page")),
+    sort: SORT_VALUES.has(sort) ? sort : DEFAULT_SORT,
+  };
+};
+
+/** The address for a marketplace view, leaving defaults out: "?search=okra&page=2" or "". */
+export const toMarketplaceSearch = ({ search = "", filters = EMPTY_FILTERS, page = 1, sort = DEFAULT_SORT }) => {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  for (const key of Object.keys(EMPTY_FILTERS)) {
+    if (filters[key]) params.set(key, filters[key]);
+  }
+  if (page > 1) params.set("page", String(page));
+  if (sort !== DEFAULT_SORT) params.set("sort", sort);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
+
+/** How many filters (not counting search) narrow the results. */
+export const countActiveFilters = (filters) => Object.values(filters).filter(Boolean).length;
+
+const UNIT_LABELS = {
+  KG: "kg",
+  BAG: "bag",
+  CRATE: "crate",
+  PIECE: "piece",
+  LITRE: "litre",
+  BUNDLE: "bundle",
+};
+
+/** "kg", "crate"…; "" when the listing has no unit. */
+export const formatUnit = (unit) => {
+  if (!unit) return "";
+  return UNIT_LABELS[String(unit).toUpperCase()] || String(unit).toLowerCase();
+};
+
+/** "GH₵12.50 / kg", or just the price when there is no unit. */
+export const describeListingPrice = (listing) => {
+  const unit = formatUnit(listing?.unit);
+  const price = formatListingPrice(getSortablePrice(listing));
+  return unit ? `${price} / ${unit}` : price;
+};
+
+/** "Min. order 5 kg"; empty when any amount can be ordered. */
+export const describeMinimumOrder = (listing) => {
+  const min = Number(listing?.minimumOrderQty);
+  if (!Number.isFinite(min) || min <= 1) return "";
+  const unit = formatUnit(listing?.unit);
+  return `Min. order ${min}${unit ? ` ${unit}` : ""}`;
+};
+
+/** Stock is known and has run out. Listings stay active when stock hits 0. */
+export const isSoldOut = (listing) => {
+  const stock = getAvailableStock(listing);
+  return stock !== undefined && stock !== null && stock !== "" && !isInStock(listing);
 };
 
 export const trimFilters = (filters) => ({
@@ -91,7 +188,7 @@ export const toMarketplaceJsonLd = (listings, origin) => ({
   "@context": "https://schema.org",
   "@type": "CollectionPage",
   name: "FarmBridge Marketplace",
-  description: "Browse agricultural products from trusted sellers and farmers across Ghana.",
+  description: "Browse agricultural products from farmers and sellers across Ghana.",
   ...(origin ? { url: `${origin}/marketplace` } : {}),
   mainEntity: {
     "@type": "ItemList",
