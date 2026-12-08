@@ -1,42 +1,54 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import Footer from "@/components/Footer";
-import BarterProtocolBanner from "@/components/proposals/BarterProtocolBanner";
 import BarterProposalsSkeleton from "@/components/proposals/BarterProposalsSkeleton";
 import CreateBarterModal from "@/components/proposals/CreateBarterModal";
 import TradeDetailsModal from "@/components/proposals/TradeDetailsModal";
+import ConfirmStatusDialog from "@/components/proposals/page/ConfirmStatusDialog";
 import NoProposals from "@/components/proposals/page/NoProposals";
 import ProposalGrid from "@/components/proposals/page/ProposalGrid";
+import ProposalNotice from "@/components/proposals/page/ProposalNotice";
 import ProposalsHeader from "@/components/proposals/page/ProposalsHeader";
 import ProposalsLoadError from "@/components/proposals/page/ProposalsLoadError";
 import ProposalSearch from "@/components/proposals/page/ProposalSearch";
 import ProposalTabs from "@/components/proposals/page/ProposalTabs";
 import { useBarterProposals } from "@/hooks/useBarterProposals";
-import { useProposalFocus } from "@/hooks/useProposalFocus";
-import { useTradeDetails } from "@/hooks/useTradeDetails";
-
-const readFocusId = (state) =>
-  state?.focusBarterId !== undefined && state?.focusBarterId !== null ? String(state.focusBarterId) : null;
+import { useProposalActions } from "@/hooks/useProposalActions";
+import { STATUS_ACTIONS } from "@/lib/barterProposals";
 
 const BarterProposals = () => {
   const location = useLocation();
   const proposals = useBarterProposals();
-  const details = useTradeDetails(proposals.updateBarterStatus);
+  const actions = useProposalActions(proposals.updateBarterStatus);
   // Arriving from a listing's "Propose Barter Exchange" opens the form for it.
   const [barterTarget, setBarterTarget] = useState(() => location.state?.barterTargetListing ?? null);
   const [showCreateModal, setShowCreateModal] = useState(() => Boolean(barterTarget));
-  const highlightedId = useProposalFocus(readFocusId(location.state), {
-    loading: proposals.loading,
-    proposals: proposals.barterRequests,
-  });
+  const [viewing, setViewing] = useState(null);
 
-  const { setActiveTab } = proposals;
-  useEffect(() => {
-    if (location.state?.fromDashboardReview) setActiveTab("received");
-  }, [location.state, setActiveTab]);
+  const openCreate = (target = null) => {
+    actions.setNotice(null);
+    setBarterTarget(target);
+    setShowCreateModal(true);
+  };
 
-  const openCreate = () => setShowCreateModal(true);
+  const onCreated = async ({ photosFailed } = {}) => {
+    actions.setNotice(
+      photosFailed
+        ? { tone: "warning", message: "Your proposal was sent, but its photos couldn't be uploaded. It's on its way without them." }
+        : { tone: "success", message: "Your proposal was sent." },
+    );
+    await proposals.refreshQuietly();
+  };
+
+  // Changing a status from the details closes them and asks first.
+  const changeFromDetails = (status) => {
+    const proposal = viewing;
+    setViewing(null);
+    actions.requestChange(proposal, status);
+  };
+
+  const listFailed = proposals.error && !proposals.hasAny;
 
   return (
     <div className="min-h-screen bg-surface">
@@ -47,58 +59,63 @@ const BarterProposals = () => {
           <BarterProposalsSkeleton />
         ) : (
           <>
-            <ProposalsHeader onCreate={openCreate} />
+            <ProposalsHeader onCreate={() => openCreate()} />
 
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <ProposalTabs activeTab={proposals.activeTab} onChange={setActiveTab} stats={proposals.stats} />
-              <ProposalSearch value={proposals.searchQuery} onChange={proposals.setSearchQuery} />
-            </div>
+            <ProposalNotice notice={actions.notice} onDismiss={() => actions.setNotice(null)} />
 
-            {proposals.error && <ProposalsLoadError message={proposals.error} />}
+            {proposals.error && <ProposalsLoadError message={proposals.error} onRetry={proposals.retry} />}
 
-            {proposals.barterRequests.length === 0 ? (
-              <NoProposals onCreate={openCreate} />
-            ) : (
-              <ProposalGrid
-                proposals={proposals.barterRequests}
-                highlightedId={highlightedId}
-                updating={proposals.updating}
-                onOpen={details.open}
-                onStatusChange={proposals.updateBarterStatus}
-              />
+            {!listFailed && (
+              <>
+                <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <ProposalTabs activeTab={proposals.activeTab} onChange={proposals.setActiveTab} counts={proposals.counts} />
+                  <ProposalSearch value={proposals.searchQuery} onChange={proposals.setSearchQuery} />
+                </div>
+
+                {proposals.barterRequests.length === 0 ? (
+                  <NoProposals hasAny={proposals.hasAny} onCreate={() => openCreate()} onShowAll={proposals.clearFilters} />
+                ) : (
+                  <ProposalGrid
+                    proposals={proposals.barterRequests}
+                    updating={proposals.updating}
+                    actions={actions}
+                    onViewDetails={setViewing}
+                    onOfferAgain={(proposal) => openCreate(proposal.targetListing)}
+                  />
+                )}
+              </>
             )}
-
-            <BarterProtocolBanner />
           </>
         )}
       </main>
 
-      {!proposals.loading && (
-        <>
-          <CreateBarterModal
-            isOpen={showCreateModal}
-            onClose={() => {
-              setShowCreateModal(false);
-              setBarterTarget(null);
-            }}
-            onCreated={proposals.refreshBarterRequests}
-            initialTargetListing={barterTarget}
-          />
+      <CreateBarterModal
+        isOpen={showCreateModal}
+        onClose={() => {
+          setShowCreateModal(false);
+          setBarterTarget(null);
+        }}
+        onCreated={onCreated}
+        initialTargetListing={barterTarget}
+      />
 
-          <TradeDetailsModal
-            isOpen={Boolean(details.selectedTrade)}
-            trade={details.selectedTrade}
-            onClose={details.close}
-            canAccept={details.canAccept}
-            canDecline={details.canDecline}
-            isSubmitting={proposals.updating === details.selectedTrade?.id}
-            actionError={details.error}
-            previewStatus={details.statusPreview}
-            onAccept={details.accept}
-            onDecline={details.decline}
-          />
-        </>
-      )}
+      <TradeDetailsModal
+        isOpen={Boolean(viewing)}
+        trade={viewing}
+        onClose={() => setViewing(null)}
+        canAccept={Boolean(viewing?.canAcceptReject)}
+        canDecline={Boolean(viewing?.canAcceptReject || viewing?.canCancel)}
+        declineLabel={viewing?.canCancel ? STATUS_ACTIONS.cancelled.button : STATUS_ACTIONS.rejected.button}
+        onAccept={() => changeFromDetails("accepted")}
+        onDecline={() => changeFromDetails(viewing?.canCancel ? "cancelled" : "rejected")}
+      />
+
+      <ConfirmStatusDialog
+        confirming={actions.confirming}
+        updating={Boolean(actions.confirming) && proposals.updating === actions.confirming.proposal.id}
+        onConfirm={actions.confirmChange}
+        onKeep={actions.keep}
+      />
 
       <Footer />
     </div>

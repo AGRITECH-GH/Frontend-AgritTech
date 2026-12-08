@@ -3,12 +3,49 @@
  * searches, sorts and counts them.
  */
 import { getIdentifier } from "@/lib/dashboardUtils";
+import { getPrimaryListingImageUrl } from "@/lib/listingImages";
+import { formatUnit } from "@/lib/marketplaceListings";
 
 export const BARTER_TABS = [
-  { key: "all", label: "All Proposals" },
+  { key: "all", label: "All" },
+  { key: "needs-reply", label: "Needs your reply" },
   { key: "sent", label: "Sent" },
   { key: "received", label: "Received" },
 ];
+
+export const STATUS_LABELS = {
+  pending: "Pending",
+  accepted: "Accepted",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+const firstImageUrl = (images) => {
+  const first = Array.isArray(images) ? images[0] : null;
+  if (typeof first === "string") return first;
+  return first?.imageUrl || first?.url || null;
+};
+
+/** "20 kg", or "20" when the unit isn't known. */
+const describeAmount = (quantity, unit) => {
+  if (!quantity) return "";
+  const label = formatUnit(unit);
+  return label ? `${quantity} ${label}` : String(quantity);
+};
+
+/** What the requester offers: a listing of theirs, or something described. */
+const describeOfferedItem = (request, offeredListing) => ({
+  title: offeredListing?.title || request.offeredDescription || "Not specified",
+  amount: describeAmount(request.offeredQuantity, offeredListing?.unit || request.offeredUnit),
+  imageUrl: getPrimaryListingImageUrl(offeredListing) || firstImageUrl(request.images),
+});
+
+/** The listing asked for. Barters don't say how much of it. */
+const describeRequestedItem = (targetListing) => ({
+  title: targetListing?.title || "Not specified",
+  amount: "",
+  imageUrl: getPrimaryListingImageUrl(targetListing) || null,
+});
 
 const normalizeId = (value) => (value === undefined || value === null ? null : String(value));
 
@@ -46,7 +83,8 @@ export const extractBarterRequests = (response) => {
 export const normalizeBarterRequest = (request, currentUserId) => {
   const requester = request.requester || request.requestedBy || request.sender || {};
   const targetListing = request.targetListing || request.listing || {};
-  const targetOwner = targetListing.owner || request.targetOwner || request.listingOwner || {};
+  const targetOwner =
+    targetListing.owner || targetListing.seller || request.targetOwner || request.listingOwner || {};
   const offeredListing = request.offeredListing || request.sourceListing || {};
 
   const requesterId = normalizeId(
@@ -61,6 +99,17 @@ export const normalizeBarterRequest = (request, currentUserId) => {
   const isSent = Boolean(me && requesterId === me);
   const isReceived = Boolean(me && targetOwnerId === me);
   const direction = isSent ? "sent" : isReceived ? "received" : "all";
+
+  const requesterName = requester.fullName || requester.name || requester.username || "Unknown";
+  const targetOwnerName = targetOwner.fullName || targetOwner.name || targetOwner.username || "Unknown";
+  const offered = describeOfferedItem(request, request.offeredListing || request.sourceListing);
+  const requested = describeRequestedItem(request.targetListing || request.listing);
+  // Seen from the signed-in user's side: what they give and what they get.
+  const sides = isSent
+    ? { give: offered, get: requested }
+    : isReceived
+      ? { give: requested, get: offered }
+      : null;
 
   return {
     id: request.id || request._id,
@@ -79,9 +128,16 @@ export const normalizeBarterRequest = (request, currentUserId) => {
     offeredQuantity: request.offeredQuantity || 0,
     message:
       request.message || request.note || request.notes || request.requestMessage || request.comment || "",
-    requesterName: requester.fullName || requester.name || requester.username || "Unknown",
+    requesterName,
     requesterAvatar: requester.profilePhotoUrl || requester.avatarUrl || requester.avatar || null,
-    targetOwnerName: targetOwner.fullName || targetOwner.name || targetOwner.username || "Unknown",
+    targetOwnerName,
+    otherPartyId: isSent ? targetOwnerId : requesterId,
+    otherPartyName: isSent ? targetOwnerName : requesterName,
+    otherPartyAvatar: isSent ? targetOwner.profilePhotoUrl || null : requester.profilePhotoUrl || requester.avatarUrl || null,
+    offered,
+    requested,
+    sides,
+    needsReply: isReceived && status === "pending",
     createdAt: request.createdAt || request.updatedAt || new Date().toISOString(),
   };
 };
@@ -93,6 +149,7 @@ export const normalizeBarterRequests = (response, currentUserId) =>
 
 export const filterByTab = (requests, tab) =>
   requests.filter((request) => {
+    if (tab === "needs-reply") return request.needsReply;
     if (tab === "sent") return request.direction === "sent";
     if (tab === "received") return request.direction === "received";
     return true;
@@ -116,25 +173,65 @@ export const searchRequests = (requests, query) => {
 export const sortNewestFirst = (requests) =>
   [...requests].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
 
+/** How many proposals each tab holds. */
 export const countRequests = (requests) => ({
-  total: requests.length,
+  all: requests.length,
+  "needs-reply": requests.filter((r) => r.needsReply).length,
   sent: requests.filter((r) => r.direction === "sent").length,
   received: requests.filter((r) => r.direction === "received").length,
-  pending: requests.filter((r) => r.status === "pending").length,
-  accepted: requests.filter((r) => r.status === "accepted").length,
-  rejected: requests.filter((r) => r.status === "rejected").length,
 });
 
-/** The count shown on a tab. */
-export const countForTab = (stats, key) => {
-  if (key === "all") return stats.total;
-  if (key === "sent") return stats.sent;
-  if (key === "received") return stats.received;
-  return null;
+/** "Sent to Yaw Asante", "From Kofi Boateng". */
+export const describeDirection = (proposal) =>
+  proposal.isSent ? `Sent to ${proposal.otherPartyName}` : `From ${proposal.otherPartyName}`;
+
+/** A status change, and how to confirm it. */
+export const STATUS_ACTIONS = {
+  accepted: {
+    button: "Accept",
+    title: "Accept this trade?",
+    confirm: "Accept trade",
+    keep: "Not yet",
+    done: (p) => `You accepted ${p.otherPartyName}'s proposal. Message them to arrange the exchange.`,
+  },
+  rejected: {
+    button: "Reject",
+    title: "Reject this proposal?",
+    confirm: "Reject proposal",
+    keep: "Keep it",
+    done: (p) => `You rejected ${p.otherPartyName}'s proposal.`,
+  },
+  cancelled: {
+    button: "Cancel proposal",
+    title: "Cancel this proposal?",
+    confirm: "Cancel proposal",
+    keep: "Keep it",
+    done: (p) => `You cancelled your proposal to ${p.otherPartyName}.`,
+  },
 };
 
-/** The proposals split into a left and a right column, the left taking the extra one. */
-export const splitIntoColumns = (items) => {
-  const half = Math.ceil(items.length / 2);
-  return [items.slice(0, half), items.slice(half)];
+/** What confirming a change will do, in the user's terms. */
+export const describeStatusChange = (proposal, status) => {
+  const { give, get } = proposal.sides || { give: proposal.requested, get: proposal.offered };
+  const giving = [give.amount, give.title].filter(Boolean).join(" ");
+  const getting = [get.amount, get.title].filter(Boolean).join(" ");
+  if (status === "accepted") {
+    return `You agree to give ${giving} for ${getting}. ${proposal.otherPartyName} will see that you accepted, and this can't be undone here.`;
+  }
+  if (status === "rejected") return `${proposal.otherPartyName} will see that you rejected their offer of ${getting}.`;
+  return `${proposal.otherPartyName} will no longer see your offer of ${giving}.`;
+};
+
+/** A load failure in plain words. */
+export const describeLoadError = (err) =>
+  err?.status
+    ? "We couldn't load your barter proposals. Please try again."
+    : "We couldn't reach FarmBridge. Check your connection and try again.";
+
+/** A failed change: the server's reason when it gave one the user can act on. */
+export const describeUpdateError = (err) => {
+  if (!err?.status) return "We couldn't reach FarmBridge, so nothing changed. Check your connection and try again.";
+  if ((err.status === 400 || err.status === 403) && err.message) return err.message;
+  if (err.status === 404) return "This proposal no longer exists. Refresh the page to see your current proposals.";
+  return "We couldn't update this proposal. Please try again.";
 };

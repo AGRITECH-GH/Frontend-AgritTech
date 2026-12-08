@@ -1,265 +1,166 @@
-import {
-  CheckCircle,
-  XCircle,
-  Clock,
-  ArrowLeftRight,
-  Loader2,
-} from "lucide-react";
-import { useState } from "react";
+import { ArrowLeftRight, CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
+import { STATUS_ACTIONS, STATUS_LABELS } from "@/lib/barterProposals";
+import BarterItemImage from "./BarterItemImage";
 
-/**
- * ProposalCard – renders a barter proposal in one of three states:
- *   "pending"  → orange badge, Accept/Reject buttons
- *   "accepted" → green border + badge
- *   "rejected" → red badge, strikethrough items
- *
- * @param {{ proposal: object, updating?: boolean, onStatusChange?: (status) => Promise }} props
- */
-
-const statusConfig = {
-  pending: {
-    badge: (
-      <span className="flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-semibold text-orange-500">
-        <Clock className="h-3 w-3" />
-        PENDING
-      </span>
-    ),
-    borderClass: "border-border/60",
-  },
-  accepted: {
-    badge: (
-      <span className="flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-600">
-        <CheckCircle className="h-3 w-3" />
-        ACCEPTED
-      </span>
-    ),
-    borderClass: "border-primary/40",
-  },
-  rejected: {
-    badge: (
-      <span className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-500">
-        <XCircle className="h-3 w-3" />
-        REJECTED
-      </span>
-    ),
-    borderClass: "border-border/60",
-  },
-  cancelled: {
-    badge: (
-      <span className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-        <XCircle className="h-3 w-3" />
-        CANCELLED
-      </span>
-    ),
-    borderClass: "border-border/60",
-  },
+const STATUS_STYLES = {
+  pending: { className: "border-orange-200 bg-orange-50 text-orange-600", Icon: Clock },
+  accepted: { className: "border-green-200 bg-green-50 text-green-600", Icon: CheckCircle },
+  rejected: { className: "border-red-200 bg-red-50 text-red-500", Icon: XCircle },
+  cancelled: { className: "border-slate-200 bg-slate-50 text-slate-600", Icon: XCircle },
 };
 
-const ProposalCard = ({ proposal, updating = false, onStatusChange }) => {
-  const {
-    status,
-    requesterName,
-    requesterAvatar,
-    targetListing,
-    offeredListing,
-    offeredDescription,
-    offeredQuantity,
-    message,
-    canAcceptReject,
-    canCancel,
-  } = proposal;
+const StatusBadge = ({ status }) => {
+  const { className, Icon } = STATUS_STYLES[status] || STATUS_STYLES.pending;
+  return (
+    <span className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase ${className}`}>
+      <Icon className="h-3 w-3" aria-hidden="true" />
+      {STATUS_LABELS[status] || status}
+    </span>
+  );
+};
 
-  const config = statusConfig[status] || statusConfig.pending;
-  const isRejected = status === "rejected";
-  const isAccepted = status === "accepted";
-  const isPending = status === "pending";
+const Item = ({ label, item, struck }) => (
+  <div className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
+    <BarterItemImage url={item.imageUrl} />
+    <p className="text-[10px] font-bold uppercase tracking-widest text-muted">{label}</p>
+    <p className={`text-sm font-semibold ${struck ? "text-muted line-through" : "text-foreground"}`}>{item.title}</p>
+    {item.amount && <p className="text-xs text-muted">{item.amount}</p>}
+  </div>
+);
 
-  const [actionError, setActionError] = useState("");
+const Avatar = ({ name, url }) =>
+  url ? (
+    <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+  ) : (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-base font-bold text-primary" aria-hidden="true">
+      {name?.[0]?.toUpperCase() || "?"}
+    </div>
+  );
 
-  const handleStatusChange = async (newStatus) => {
-    setActionError("");
-    if (onStatusChange) {
-      const result = await onStatusChange(newStatus);
-      if (!result?.success) {
-        setActionError(result?.error || "Failed to update status.");
-      }
-    }
-  };
+const ActionButton = ({ onClick, disabled, busy, busyLabel, className, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    className={`flex-1 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${className}`}
+  >
+    {busy ? (
+      <>
+        <Loader2 className="mr-1 inline h-3 w-3 animate-spin" aria-hidden="true" />
+        {busyLabel}
+      </>
+    ) : (
+      children
+    )}
+  </button>
+);
+
+/**
+ * One proposal, seen from the user's side: who it is with, what they give
+ * and get, and what they can do next.
+ */
+const ProposalCard = ({ proposal, updating = false, messaging = false, error = "", onRequestChange, onViewDetails, onMessage, onOfferAgain }) => {
+  const { id, status, otherPartyName, otherPartyAvatar, message } = proposal;
+  const sides = proposal.sides || { give: proposal.requested, get: proposal.offered };
+  const closed = status === "rejected" || status === "cancelled";
+  const headingId = `proposal-${id}-heading`;
 
   return (
-    <div
-      className={`flex flex-col rounded-2xl border bg-white p-5 shadow-sm ${config.borderClass} ${
-        isAccepted ? "border-2" : ""
+    <article
+      aria-labelledby={headingId}
+      className={`flex h-full flex-col rounded-2xl bg-white p-5 shadow-sm ${
+        status === "accepted" ? "border-2 border-primary/40" : "border border-border/60"
       }`}
     >
-      {/* Header: user info + status badge */}
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {requesterAvatar ? (
-            <img
-              src={requesterAvatar}
-              alt={requesterName}
-              className="h-10 w-10 rounded-full object-cover"
-            />
-          ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-base font-bold text-primary">
-              {requesterName?.[0] || "?"}
-            </div>
-          )}
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-bold text-foreground">
-                {requesterName}
-              </span>
-              <span className="h-2 w-2 rounded-full bg-green-400" />
-            </div>
-            <p className="text-xs text-muted">
-              {targetListing?.location || "Location unknown"}
-            </p>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar name={otherPartyName} url={otherPartyAvatar} />
+          <div className="min-w-0">
+            <h2 id={headingId} className="truncate text-sm font-bold text-foreground">
+              {otherPartyName}
+            </h2>
+            <p className="text-xs text-muted">{proposal.isSent ? "You sent this proposal" : "Sent to you"}</p>
           </div>
         </div>
-        {config.badge}
+        <StatusBadge status={status} />
       </div>
 
-      {/* Trade items */}
-      <div className="mb-4 flex items-center justify-center gap-4 rounded-xl bg-surface px-4 py-4">
-        <div className="flex flex-col items-center gap-1 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-2xl">
-            {offeredListing?.title ? "📦" : "🌾"}
-          </div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
-            I Give
-          </p>
-          <p
-            className={`text-sm font-semibold text-foreground ${
-              isRejected ? "line-through text-muted" : ""
-            }`}
-          >
-            {offeredListing?.title ||
-              `${offeredQuantity}kg ${offeredDescription}`}
-          </p>
+      <div className="mb-4 flex items-start justify-center gap-4 rounded-xl bg-surface px-4 py-4">
+        <Item label="You give" item={sides.give} struck={closed} />
+        <div className="mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white shadow-sm" aria-hidden="true">
+          {closed ? <XCircle className="h-4 w-4 text-red-400" /> : <ArrowLeftRight className="h-4 w-4 text-primary" />}
         </div>
-
-        <div className="flex flex-col items-center gap-1">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm">
-            {isRejected ? (
-              <XCircle className="h-4 w-4 text-red-400" />
-            ) : (
-              <ArrowLeftRight className="h-4 w-4 text-primary" />
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center gap-1 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-2xl">
-            {targetListing?.title ? "📦" : "🥬"}
-          </div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted">
-            I Get
-          </p>
-          <p
-            className={`text-sm font-semibold text-foreground ${
-              isRejected ? "line-through text-muted" : ""
-            }`}
-          >
-            {targetListing?.title || "Items"}
-          </p>
-        </div>
+        <Item label="You get" item={sides.get} struck={closed} />
       </div>
 
-      {/* Message */}
       {message && <p className="mb-3 text-xs italic text-muted">"{message}"</p>}
 
-      {/* Error message */}
-      {actionError && (
-        <p className="mb-3 text-xs text-red-600">{actionError}</p>
+      {error && (
+        <p role="alert" className="mb-3 text-xs text-red-600">
+          {error}
+        </p>
       )}
 
-      {/* Pending: Accept/Reject buttons */}
-      {isPending && canAcceptReject && (
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleStatusChange("rejected");
-            }}
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        {proposal.canAcceptReject && (
+          <>
+            <ActionButton
+              onClick={() => onRequestChange(proposal, "rejected")}
+              disabled={updating}
+              className="border border-red-200 font-medium text-red-600 hover:bg-red-50"
+            >
+              {STATUS_ACTIONS.rejected.button}
+            </ActionButton>
+            <ActionButton
+              onClick={() => onRequestChange(proposal, "accepted")}
+              disabled={updating}
+              busy={updating}
+              busyLabel="Saving…"
+              className="bg-primary font-semibold text-white hover:opacity-90"
+            >
+              {STATUS_ACTIONS.accepted.button}
+            </ActionButton>
+          </>
+        )}
+        {proposal.canCancel && (
+          <ActionButton
+            onClick={() => onRequestChange(proposal, "cancelled")}
             disabled={updating}
-            className="flex-1 rounded-lg border border-red-200 px-4 py-1.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-70 disabled:cursor-not-allowed"
+            busy={updating}
+            busyLabel="Cancelling…"
+            className="border border-border font-medium text-foreground hover:bg-surface"
           >
-            {updating ? (
-              <>
-                <Loader2 className="inline h-3 w-3 animate-spin mr-1" />
-                Rejecting...
-              </>
-            ) : (
-              "Reject"
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              handleStatusChange("accepted");
-            }}
-            disabled={updating}
-            className="flex-1 rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-70 disabled:cursor-not-allowed"
+            {STATUS_ACTIONS.cancelled.button}
+          </ActionButton>
+        )}
+        {status === "accepted" && proposal.otherPartyId && (
+          <ActionButton
+            onClick={() => onMessage(proposal)}
+            disabled={messaging}
+            busy={messaging}
+            busyLabel="Opening…"
+            className="bg-foreground font-semibold text-white hover:opacity-80"
           >
-            {updating ? (
-              <>
-                <Loader2 className="inline h-3 w-3 animate-spin mr-1" />
-                Accepting...
-              </>
-            ) : (
-              "Accept"
-            )}
-          </button>
-        </div>
-      )}
-
-      {isPending && canCancel && (
+            Message {otherPartyName}
+          </ActionButton>
+        )}
+        {closed && proposal.isSent && proposal.targetListing?.id && (
+          <ActionButton
+            onClick={() => onOfferAgain(proposal)}
+            className="border border-border font-medium text-foreground hover:bg-surface"
+          >
+            Make a new offer
+          </ActionButton>
+        )}
         <button
           type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            handleStatusChange("cancelled");
-          }}
-          disabled={updating}
-          className="rounded-lg border border-border px-4 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-70"
+          onClick={() => onViewDetails(proposal)}
+          className="w-full rounded-lg px-2 py-1.5 text-sm font-semibold text-primary hover:underline sm:w-auto"
         >
-          {updating ? (
-            <>
-              <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />
-              Cancelling...
-            </>
-          ) : (
-            "Cancel Request"
-          )}
+          View details
         </button>
-      )}
-
-      {/* Accepted: Message button */}
-      {isAccepted && (
-        <button
-          type="button"
-          onClick={(event) => event.stopPropagation()}
-          className="rounded-xl bg-foreground px-4 py-1.5 text-sm font-semibold text-white transition-opacity hover:opacity-80"
-        >
-          Send Message
-        </button>
-      )}
-
-      {/* Rejected: Resubmit option */}
-      {isRejected && (
-        <button
-          type="button"
-          onClick={(event) => event.stopPropagation()}
-          className="text-sm font-semibold text-foreground underline underline-offset-2 hover:text-primary"
-        >
-          Resubmit with Different Offer
-        </button>
-      )}
-    </div>
+      </div>
+    </article>
   );
 };
 

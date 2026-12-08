@@ -5,6 +5,8 @@ import { getIdentifier } from "@/lib/dashboardUtils";
 import { logger } from "@/lib/logger";
 import {
   countRequests,
+  describeLoadError,
+  describeUpdateError,
   filterByTab,
   normalizeBarterRequests,
   searchRequests,
@@ -12,7 +14,8 @@ import {
 } from "@/lib/barterProposals";
 
 /**
- * useBarterProposals – manage barter requests and status updates
+ * The signed-in farmer's barter proposals: loading them, the tab and search
+ * that narrow them, and changing a proposal's status.
  */
 export function useBarterProposals() {
   const { user } = useAuth();
@@ -21,57 +24,73 @@ export function useBarterProposals() {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [updating, setUpdating] = useState(null); // Track which request is being updated
+  const [updating, setUpdating] = useState(null);
 
   const currentUserId = getIdentifier(user) ? String(getIdentifier(user)) : null;
 
-  const fetchBarterRequests = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await barterService.getBarterRequests();
-      setBarterRequests(normalizeBarterRequests(response, currentUserId));
-    } catch (err) {
-      logger.error("Failed to fetch barter requests:", err);
-      setError(err.message || "Unable to load barter requests.");
-      setBarterRequests([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [currentUserId]);
+  /** Loads the proposals; a quiet reload keeps the current ones on screen meanwhile. */
+  const fetchBarterRequests = useCallback(
+    async ({ quiet = false } = {}) => {
+      if (!quiet) setLoading(true);
+      setError(null);
+      try {
+        const response = await barterService.getBarterRequests();
+        setBarterRequests(normalizeBarterRequests(response, currentUserId));
+      } catch (err) {
+        logger.error("Failed to fetch barter requests:", err);
+        setError(describeLoadError(err));
+        if (!quiet) setBarterRequests([]);
+      } finally {
+        if (!quiet) setLoading(false);
+      }
+    },
+    [currentUserId],
+  );
 
   useEffect(() => {
     fetchBarterRequests();
   }, [fetchBarterRequests]);
 
-  // Update barter status (accept/reject/cancel)
   const updateBarterStatus = async (barterRequestId, newStatus) => {
     setUpdating(barterRequestId);
     try {
       await barterService.updateBarterStatus(barterRequestId, { status: newStatus.toUpperCase() });
+      const status = newStatus.toLowerCase();
       setBarterRequests((prev) =>
-        prev.map((req) => (req.id === barterRequestId ? { ...req, status: newStatus.toLowerCase() } : req)),
+        prev.map((req) =>
+          req.id === barterRequestId
+            ? { ...req, status, needsReply: false, canAcceptReject: false, canCancel: false }
+            : req,
+        ),
       );
       return { success: true };
     } catch (err) {
       logger.error("Failed to update barter status:", err);
-      return { success: false, error: err.message || "Failed to update request status." };
+      return { success: false, error: describeUpdateError(err) };
     } finally {
       setUpdating(null);
     }
   };
 
+  const shown = sortNewestFirst(searchRequests(filterByTab(barterRequests, activeTab), searchQuery));
+
   return {
-    barterRequests: sortNewestFirst(searchRequests(filterByTab(barterRequests, activeTab), searchQuery)),
+    barterRequests: shown,
+    hasAny: barterRequests.length > 0,
     loading,
     error,
     activeTab,
     setActiveTab,
     searchQuery,
     setSearchQuery,
+    clearFilters: () => {
+      setActiveTab("all");
+      setSearchQuery("");
+    },
     updating,
     updateBarterStatus,
-    refreshBarterRequests: fetchBarterRequests,
-    stats: countRequests(barterRequests),
+    retry: () => fetchBarterRequests(),
+    refreshQuietly: () => fetchBarterRequests({ quiet: true }),
+    counts: countRequests(barterRequests),
   };
 }

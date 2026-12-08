@@ -236,13 +236,21 @@ const CreateBarterModal = ({ isOpen, onClose, onCreated, initialTargetListing = 
         created?.data?.barter?.id ||
         null;
 
+      // The proposal exists from here on: a photo failure mustn't invite a
+      // second try that would send it twice.
+      let photosFailed = false;
       if (barterId && imageFiles.length > 0) {
-        await barterService.uploadBarterImages(barterId, imageFiles);
+        try {
+          await barterService.uploadBarterImages(barterId, imageFiles);
+        } catch (uploadError) {
+          logger.error("Barter photos failed to upload:", uploadError);
+          photosFailed = true;
+        }
       }
 
       resetModalState();
-      await onCreated?.();
       onClose();
+      await onCreated?.({ photosFailed });
     } catch (err) {
       setSubmitError(
         err.message || "Failed to create barter request. Please try again.",
