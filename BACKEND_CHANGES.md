@@ -1,0 +1,142 @@
+# Backend changes needed
+
+Changes the backend (`backend_agritech-gh`) needs, found while refactoring the
+frontend pages. Each was checked against the backend code at commit `31f4eb6`.
+Paths are relative to the backend repository.
+
+Where the frontend works around a problem today, the **Frontend today** line
+says how, so the workaround can be removed once the backend is fixed.
+
+## Security and privacy
+
+### 1. Anyone can list other sellers' paused and expired listings
+
+- **Where:** `getAllListings` in `src/controllers/listingController.js`
+- **Problem:** the public `GET /api/listings` limits results to `ACTIVE`, then
+  replaces that with any `?status=` the caller sends. `?status=PAUSED` returns
+  every seller's drafts and paused listings, and `?status=EXPIRED` the expired ones.
+- **Change:** accept `status` only together with `mine=true` or the caller's own
+  `ownerId`. For everyone else, always filter to `ACTIVE`.
+
+### 2. A listing's page exposes the seller's email and unpublished listings
+
+- **Where:** `getListingById` in `src/controllers/listingController.js`, route
+  `GET /api/listings/:id` (no authentication)
+- **Problem:**
+  - The response includes `seller.email`, so anyone can collect sellers' emails.
+  - The listing is returned whatever its status, so a draft or paused listing
+    can be opened by anyone who has its link.
+- **Change:**
+  - Drop `email` from the seller fields.
+  - Return 404 for a listing that isn't `ACTIVE`, unless the caller is its
+    seller or an admin. This route then needs optional authentication.
+- **Frontend today:** the details page hides the email. When a visitor who isn't
+  the seller opens an unpublished listing, it shows "This listing isn't
+  available right now."
+
+### 3. Any role can create a barter proposal
+
+- **Where:** `POST /api/barter` in `src/routes/barterRoutes.js`
+- **Problem:** the route only checks that the caller is signed in, so buyers,
+  agents and admins can create barter proposals.
+- **Change:** add `authorize("FARMER")` to the create route.
+- **Frontend today:** only farmers (and guests, who are sent to log in) see
+  "Propose barter".
+
+## Correctness
+
+### 4. Adding an item already in the cart replaces its quantity
+
+- **Where:** `addToCart` in `src/controllers/cartController.js`
+- **Problem:** the upsert's `update` sets `quantity` to the new amount. Adding
+  5 kg and then 3 kg of the same listing leaves 3 kg in the cart, not 8 kg.
+- **Change:** either add to the existing quantity with
+  `{ increment: parseFloat(quantity) }` and check the total against the stock,
+  or add a separate "set quantity" endpoint and keep add as add.
+
+### 5. Sold-out listings stay active
+
+- **Where:** `createOrder` in `src/controllers/orderController.js`
+- **Problem:** placing an order lowers `quantityAvailable`, but a listing that
+  reaches 0 stays `ACTIVE`. It keeps appearing in the marketplace.
+- **Change:** set the listing to `SOLD` when its stock reaches 0, in the same
+  transaction that lowers it. Also decide whether a seller restocking it should
+  make it `ACTIVE` again.
+- **Frontend today:** marketplace cards show "Sold out" when the stock is 0.
+
+### 6. The wrong KYC file type returns "Internal server error"
+
+- **Where:** `createFileFilter` in `src/middleware/upload.js`, and the global
+  error handler in `src/app.js`
+- **Problem:** the file filter rejects a wrong file type with a plain `Error`.
+  The global handler only recognises `LIMIT_FILE_SIZE`, so this becomes
+  `500 Internal server error`.
+- **Change:** in the error handler, answer the file filter's error with 400 and
+  its message ("Only JPG, PNG, WEBP, and PDF files are allowed"). Do the same for
+  multer's other errors.
+- **Frontend today:** sign-up checks the type and size (10 MB) before uploading.
+
+### 7. KYC decision responses leave out most of the farmer's record
+
+- **Where:** `approveKYC`, `rejectKYC` and the resend-email handler in
+  `src/controllers/adminController.js`
+- **Problem:** the response selects only the KYC fields. The farmer's phone,
+  region, submission date and document URLs are missing.
+- **Change:** return the same fields as the KYC list endpoint.
+- **Frontend today:** the admin KYC page merges the reply into the record it
+  already has.
+
+## Missing features
+
+### 8. Sorting the listings
+
+- **Where:** `getAllListings` in `src/controllers/listingController.js`
+- **Problem:** results are always ordered newest first (`createdAt desc`), so
+  the marketplace can only sort the 12 listings on the page in view by price.
+- **Change:** accept `sort=newest|price-asc|price-desc`, mapped to an `orderBy`
+  on `createdAt` or `pricePerUnit`. Ignore unknown values.
+- **Frontend today:** the price sorts say "(this page)" when there is more than
+  one page. Once the backend sorts, send `sort` (it is already in the
+  marketplace's address) and drop that label.
+
+### 9. Ordering only the cart items the buyer ticked
+
+- **Where:** `validateCart` in `src/controllers/cartController.js` and
+  `createOrder` in `src/controllers/orderController.js`
+- **Problem:** both work on the whole cart. The cart page lets buyers untick
+  items, but cannot leave them out of the order.
+- **Change:** accept an optional list of cart item ids in both. When it is
+  present, validate and order only those items, and leave the rest in the cart.
+
+### 10. Commission and payouts for field agents
+
+- **Where:** `src/routes/agentRoutes.js`
+- **Problem:** there is no endpoint for an agent's earned commission or payouts,
+  so the agent dashboard's commission and payout cards can't show real figures.
+- **Change:** add an endpoint for the signed-in agent that returns their earned
+  commission and payout history. This first needs a decision on how commission
+  is worked out from the orders of the farmers they manage.
+
+### 11. Inventory value over time
+
+- **Problem:** the farmer's inventory value has no history, so the Inventory
+  page can't show a trend (the "+2.5%" it used to show was made up).
+- **Change (optional):** store periodic snapshots of each farmer's inventory
+  value, and expose them for the trend.
+
+### 12. Telling drafts apart from paused listings
+
+- **Where:** the `ListingStatus` enum in `prisma/schema.prisma`
+- **Problem:** saving a draft and pausing a published listing both store
+  `PAUSED`, so the frontend calls them all drafts.
+- **Change (optional):** add a `DRAFT` status if "never published" and
+  "taken down for now" should be shown differently.
+
+## Product decisions with a backend side
+
+- **Escrow.** The barter page's banner talks about "digital escrow", but nothing
+  in the backend holds funds. Either build escrow or remove the claim. The
+  claim will be removed when the BarterProposals page is refactored.
+- **Reviewing listings before they go live.** Nothing reviews a listing before
+  it is published. The marketplace no longer calls listings "verified". If they
+  should be reviewed, that needs a review state and an admin queue.
