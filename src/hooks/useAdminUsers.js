@@ -11,13 +11,15 @@ import {
 } from "@/lib/adminUsers";
 
 /**
- * One page of users for the current filters, plus local updates after
- * an admin edits or deletes someone.
+ * One page of users for the applied filters. Changing a filter or the page
+ * size starts again from page 1; `reload` fetches the current page again,
+ * e.g. after an edit that may move someone out of the filtered list.
  */
 export const useAdminUsers = ({ initialSearch = "" } = {}) => {
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [reloadToken, setReloadToken] = useState(0);
 
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({
@@ -27,6 +29,7 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
     totalPages: 1,
   });
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -41,8 +44,16 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
         if (cancelled) return;
 
         const normalizedUsers = extractUsers(response).map(normalizeUser);
+        const nextPagination = getUsersPagination(response, page, limit, normalizedUsers.length);
+
+        // Deleting the last user on the last page leaves it empty: step back.
+        if (normalizedUsers.length === 0 && page > 1 && page > nextPagination.totalPages) {
+          setPage(Math.max(1, nextPagination.totalPages));
+          return;
+        }
+
         setUsers(normalizedUsers);
-        setPagination(getUsersPagination(response, page, limit, normalizedUsers.length));
+        setPagination(nextPagination);
       } catch (err) {
         logger.error("Failed to load users:", err);
         if (!cancelled) {
@@ -51,7 +62,10 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
           setPagination({ page, limit, total: 0, totalPages: 1 });
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setHasLoaded(true);
+        }
       }
     };
 
@@ -60,9 +74,12 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
     return () => {
       cancelled = true;
     };
-  }, [filters, page, limit]);
+  }, [filters, page, limit, reloadToken]);
 
-  const setFilter = (name, value) => setFilters((current) => ({ ...current, [name]: value }));
+  const setFilter = (name, value) => {
+    setFilters((current) => ({ ...current, [name]: value }));
+    setPage(1);
+  };
 
   const changePageSize = (size) => {
     setLimit(size);
@@ -77,6 +94,7 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
 
   const previousPage = () => setPage((current) => Math.max(1, current - 1));
   const nextPage = () => setPage((current) => Math.min(pagination.totalPages || 1, current + 1));
+  const reload = () => setReloadToken((current) => current + 1);
 
   const patchUser = (userId, changes) =>
     setUsers((current) => current.map((item) => (item.id === userId ? { ...item, ...changes } : item)));
@@ -91,13 +109,14 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
     setFilter,
     limit,
     changePageSize,
-    applyFilters: () => setPage(1),
     clearFilters,
     previousPage,
     nextPage,
+    reload,
     users,
     pagination,
     loading,
+    hasLoaded,
     error,
     patchUser,
     removeUser,

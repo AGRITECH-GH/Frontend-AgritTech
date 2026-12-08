@@ -4,7 +4,7 @@ const UsersPageHeader = () => (
       User Management
     </h1>
     <p className="mt-1 text-sm text-muted">
-      Fetch and filter users using the admin users endpoint.
+      Find accounts, change roles, and turn access on or off.
     </p>
   </div>
 );

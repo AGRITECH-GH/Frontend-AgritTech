@@ -5,6 +5,7 @@ import {
   getUsersPagination,
   normalizeUser,
   roleBadgeClass,
+  roleLabel,
   toUsersQuery,
 } from "@/lib/adminUsers";
 
@@ -41,6 +42,12 @@ describe("adminUsers", () => {
     expect(formatJoinedDate("bad")).toBe("-");
     expect(roleBadgeClass("farmer")).toBe("bg-green-50 text-green-700");
     expect(roleBadgeClass("OTHER")).toBe("bg-gray-100 text-gray-700");
+  });
+
+  test("names roles in words", () => {
+    expect(roleLabel("FARMER")).toBe("Farmer");
+    expect(roleLabel("agent")).toBe("Agent");
+    expect(roleLabel("AUDITOR")).toBe("AUDITOR");
   });
 
   test("starts the edit form from the user", () => {

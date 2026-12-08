@@ -1,9 +1,9 @@
-import { roleBadgeClass } from "@/lib/adminUsers";
+import { roleBadgeClass, roleLabel } from "@/lib/adminUsers";
 
 const BADGE_CLASS = "rounded-full px-2 py-1 text-xs font-semibold";
 
 export const RoleBadge = ({ role }) => (
-  <span className={`${BADGE_CLASS} ${roleBadgeClass(role)}`}>{role}</span>
+  <span className={`${BADGE_CLASS} ${roleBadgeClass(role)}`}>{roleLabel(role)}</span>
 );
 
 export const ActiveBadge = ({ isActive }) => (

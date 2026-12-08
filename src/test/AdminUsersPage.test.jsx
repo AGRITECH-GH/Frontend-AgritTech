@@ -6,6 +6,7 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { adminService } from "@/lib";
+import { useAuth } from "@/context/useAuth";
 import AdminUsers from "@/pages/AdminUsers";
 
 vi.mock("@/lib", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/lib", () => ({
         deleteUser: vi.fn(),
     },
 }));
+vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/components/admin/AdminLayout", () => ({ default: ({ children }) => <div>{children}</div> }));
 
 const person = (id, overrides = {}) => ({
@@ -49,6 +51,14 @@ const renderUsers = async ({ users = [AMA, KOFI], pagination, url = "/admin/user
 const row = (name) => screen.getByText(name).closest("tr");
 const lastQuery = () => adminService.getAllUsers.mock.calls.at(-1)[0];
 
+const roleSelect = () => screen.getByRole("combobox", { name: "Filter by role" });
+const statusSelect = () => screen.getByRole("combobox", { name: "Filter by status" });
+const searchBox = () => screen.getByRole("searchbox", { name: "Search users by name or email" });
+
+beforeEach(() => {
+    useAuth.mockReturnValue({ user: { id: "admin-me", fullName: "Admin Ada" } });
+});
+
 afterEach(() => {
     vi.clearAllMocks();
 });
@@ -75,22 +85,22 @@ describe("Admin users: list", () => {
         await renderUsers({ url: "/admin/users?q=Ama%20Mensah&sellerId=s1" });
 
         expect(lastQuery().search).toBe("Ama Mensah");
-        expect(screen.getByPlaceholderText("Search by name or email")).toHaveValue("Ama Mensah");
+        expect(searchBox()).toHaveValue("Ama Mensah");
     });
 
     test("filters by role and status", async () => {
         await renderUsers();
-        await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "BUYER");
+        await userEvent.selectOptions(roleSelect(), "BUYER");
         await waitFor(() => expect(lastQuery().role).toBe("BUYER"));
 
-        await userEvent.selectOptions(screen.getAllByRole("combobox")[1], "false");
+        await userEvent.selectOptions(statusSelect(), "false");
         await waitFor(() => expect(lastQuery().isActive).toBe(false));
     });
 
     test("changing page size starts from the first page", async () => {
         await renderUsers({ pagination: { total: 45, totalPages: 3 } });
 
-        await userEvent.selectOptions(screen.getAllByRole("combobox")[2], "50");
+        await userEvent.selectOptions(screen.getByRole("combobox", { name: "Users per page" }), "50");
 
         await waitFor(() => expect(lastQuery()).toMatchObject({ limit: 50, page: 1 }));
     });
@@ -111,7 +121,7 @@ describe("Admin users: list", () => {
 
     test("clear resets every filter", async () => {
         await renderUsers({ url: "/admin/users?q=ama" });
-        await userEvent.selectOptions(screen.getAllByRole("combobox")[0], "AGENT");
+        await userEvent.selectOptions(roleSelect(), "AGENT");
         await waitFor(() => expect(lastQuery().role).toBe("AGENT"));
 
         await userEvent.click(screen.getByRole("button", { name: "Clear" }));
@@ -119,6 +129,43 @@ describe("Admin users: list", () => {
         await waitFor(() =>
             expect(lastQuery()).toEqual({ role: undefined, isActive: undefined, search: undefined, page: 1, limit: 20 }),
         );
+        expect(searchBox()).toHaveValue("");
+    });
+
+    test("searches only when asked, keeping the box and what was typed", async () => {
+        await renderUsers();
+        const callsBefore = adminService.getAllUsers.mock.calls.length;
+
+        await userEvent.type(searchBox(), "ama mensah");
+        expect(adminService.getAllUsers.mock.calls.length).toBe(callsBefore);
+
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(lastQuery().search).toBe("ama mensah"));
+        expect(searchBox()).toHaveValue("ama mensah");
+        expect(searchBox()).toHaveFocus();
+
+        await userEvent.clear(searchBox());
+        await userEvent.type(searchBox(), "kofi");
+        await userEvent.click(screen.getByRole("button", { name: "Search" }));
+        await waitFor(() => expect(lastQuery().search).toBe("kofi"));
+    });
+
+    test("a new filter starts from the first page", async () => {
+        await renderUsers({ pagination: { total: 45, totalPages: 3 } });
+        await userEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(() => expect(lastQuery().page).toBe(2));
+
+        await userEvent.selectOptions(roleSelect(), "FARMER");
+
+        await waitFor(() => expect(lastQuery()).toMatchObject({ role: "FARMER", page: 1 }));
+    });
+
+    test("shows roles as words", async () => {
+        await renderUsers();
+
+        expect(within(row("User ama")).getByText("Farmer")).toBeInTheDocument();
+        expect(within(row("User kofi")).getByText("Buyer")).toBeInTheDocument();
+        expect(within(roleSelect()).getByRole("option", { name: "Agent" })).toHaveValue("AGENT");
     });
 
     test("says when nobody matches", async () => {
@@ -145,12 +192,63 @@ describe("Admin users: actions", () => {
     test("disables an active user", async () => {
         adminService.updateUser.mockResolvedValue({});
         await renderUsers();
+        adminService.getAllUsers.mockResolvedValue(usersResponse([{ ...AMA, isActive: false }, KOFI]));
 
         await userEvent.click(within(row("User ama")).getByRole("button", { name: "Disable" }));
+        expect(adminService.updateUser).not.toHaveBeenCalled();
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Confirm Disable" }));
 
         expect(adminService.updateUser).toHaveBeenCalledWith("ama", { isActive: false });
         expect(await screen.findByText("User account disabled successfully.")).toBeInTheDocument();
-        expect(within(row("User ama")).getByText("Inactive")).toBeInTheDocument();
+        await waitFor(() => expect(within(row("User ama")).getByText("Inactive")).toBeInTheDocument());
+    });
+
+    test("cancelling a disable keeps the user active", async () => {
+        await renderUsers();
+
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Disable" }));
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Cancel" }));
+
+        expect(adminService.updateUser).not.toHaveBeenCalled();
+        expect(within(row("User ama")).getByText("Active")).toBeInTheDocument();
+    });
+
+    test("the list is fetched again after a change, so filters stay true", async () => {
+        adminService.updateUser.mockResolvedValue({});
+        await renderUsers();
+        await userEvent.selectOptions(statusSelect(), "true");
+        await waitFor(() => expect(lastQuery().isActive).toBe(true));
+        const callsBefore = adminService.getAllUsers.mock.calls.length;
+        adminService.getAllUsers.mockResolvedValue(usersResponse([KOFI]));
+
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Disable" }));
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Confirm Disable" }));
+
+        await waitFor(() => expect(adminService.getAllUsers.mock.calls.length).toBeGreaterThan(callsBefore));
+        await waitFor(() => expect(screen.queryByText("User ama")).not.toBeInTheDocument());
+        expect(lastQuery()).toMatchObject({ isActive: true, page: 1 });
+    });
+
+    test("your own row offers no disable or delete", async () => {
+        await renderUsers({ users: [person("admin-me", { fullName: "Admin Ada", role: "ADMIN" }), AMA] });
+        const own = row("Admin Ada");
+
+        expect(within(own).getByText("You")).toBeInTheDocument();
+        expect(within(own).queryByRole("button", { name: "Disable" })).not.toBeInTheDocument();
+        expect(within(own).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+        expect(within(row("User ama")).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    });
+
+    test("editing your own account locks your role and access", async () => {
+        await renderUsers({ users: [person("admin-me", { fullName: "Admin Ada", role: "ADMIN" })] });
+
+        await userEvent.click(within(row("Admin Ada")).getByRole("button", { name: "Edit" }));
+
+        const dialog = screen.getByRole("dialog", { name: "Update User" });
+        expect(within(dialog).getByLabelText("Role")).toBeDisabled();
+        expect(within(dialog).getByLabelText("Active account")).toBeDisabled();
+        expect(within(dialog).getByLabelText("Email verified")).toBeEnabled();
+        expect(dialog).toHaveTextContent("This is your account.");
     });
 
     test("enables an inactive user", async () => {
@@ -169,6 +267,7 @@ describe("Admin users: actions", () => {
         await renderUsers();
 
         await userEvent.click(within(row("User ama")).getByRole("button", { name: "Disable" }));
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Confirm Disable" }));
 
         expect(await screen.findByText("You cannot disable your own account")).toBeInTheDocument();
         vi.restoreAllMocks();
@@ -177,11 +276,15 @@ describe("Admin users: actions", () => {
     test("edits a user's role, access and verification", async () => {
         adminService.updateUser.mockResolvedValue({});
         await renderUsers();
+        adminService.getAllUsers.mockResolvedValue(
+            usersResponse([{ ...AMA, role: "AGENT", isVerified: false }, KOFI]),
+        );
 
         await userEvent.click(within(row("User ama")).getByRole("button", { name: "Edit" }));
-        expect(screen.getByText("Update User")).toBeInTheDocument();
-        await userEvent.selectOptions(screen.getByLabelText("Role"), "AGENT");
-        await userEvent.click(screen.getByLabelText("Verified user"));
+        const dialog = screen.getByRole("dialog", { name: "Update User" });
+        expect(within(dialog).getByLabelText("Role")).toHaveFocus();
+        await userEvent.selectOptions(within(dialog).getByLabelText("Role"), "AGENT");
+        await userEvent.click(within(dialog).getByLabelText("Email verified"));
         await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
         expect(adminService.updateUser).toHaveBeenCalledWith("ama", {
@@ -191,7 +294,7 @@ describe("Admin users: actions", () => {
         });
         expect(await screen.findByText("User updated successfully.")).toBeInTheDocument();
         expect(screen.queryByText("Update User")).not.toBeInTheDocument();
-        expect(within(row("User ama")).getByText("AGENT")).toBeInTheDocument();
+        await waitFor(() => expect(within(row("User ama")).getByText("Agent")).toBeInTheDocument());
         expect(within(row("User ama")).getByText("Unverified")).toBeInTheDocument();
     });
 
@@ -205,9 +308,19 @@ describe("Admin users: actions", () => {
         expect(adminService.updateUser).not.toHaveBeenCalled();
     });
 
+    test("Escape closes the edit dialog", async () => {
+        await renderUsers();
+
+        await userEvent.click(within(row("User ama")).getByRole("button", { name: "Edit" }));
+        await userEvent.keyboard("{Escape}");
+
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
     test("deletes a user after confirming", async () => {
         adminService.deleteUser.mockResolvedValue({});
         await renderUsers();
+        adminService.getAllUsers.mockResolvedValue(usersResponse([AMA]));
 
         await userEvent.click(within(row("User kofi")).getByRole("button", { name: "Delete" }));
         await userEvent.click(within(row("User kofi")).getByRole("button", { name: "Confirm Delete" }));
@@ -215,7 +328,7 @@ describe("Admin users: actions", () => {
         expect(adminService.deleteUser).toHaveBeenCalledWith("kofi");
         expect(await screen.findByText("User deleted successfully.")).toBeInTheDocument();
         expect(screen.queryByText("User kofi")).not.toBeInTheDocument();
-        expect(screen.getByText(/Total\s+users: 1\./)).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByText(/Total\s+users: 1\./)).toBeInTheDocument());
     });
 
     test("cancelling a delete keeps the user", async () => {

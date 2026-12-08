@@ -4,6 +4,11 @@
  */
 
 export const USER_ROLES = ["FARMER", "BUYER", "AGENT", "ADMIN"];
+
+const ROLE_LABELS = { FARMER: "Farmer", BUYER: "Buyer", AGENT: "Agent", ADMIN: "Admin" };
+
+/** "FARMER" -> "Farmer"; unknown roles keep their code. */
+export const roleLabel = (role) => ROLE_LABELS[String(role || "").toUpperCase()] || role;
 export const PAGE_SIZE_OPTIONS = [10, 20, 50];
 export const DEFAULT_PAGE_SIZE = 20;
 

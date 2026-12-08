@@ -4,9 +4,10 @@ import { logger } from "@/lib/logger";
 
 /**
  * Enable/disable, edit and delete for the users list, with the busy row and
- * the latest success or error message.
+ * the latest success or error message. Each change shows at once, then the
+ * page is fetched again so the filters and totals stay true.
  */
-export const useAdminUserActions = ({ patchUser, removeUser }) => {
+export const useAdminUserActions = ({ patchUser, removeUser, reload }) => {
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [updatingUserId, setUpdatingUserId] = useState(null);
@@ -27,6 +28,7 @@ export const useAdminUserActions = ({ patchUser, removeUser }) => {
       const nextIsActive = !user.isActive;
       await adminService.updateUser(user.id, { isActive: nextIsActive });
       patchUser(user.id, { isActive: nextIsActive });
+      reload();
       setSuccess(
         nextIsActive
           ? "User account enabled successfully."
@@ -51,6 +53,7 @@ export const useAdminUserActions = ({ patchUser, removeUser }) => {
       const changes = { role: form.role, isActive: form.isActive, isVerified: form.isVerified };
       await adminService.updateUser(user.id, changes);
       patchUser(user.id, changes);
+      reload();
       setSuccess("User updated successfully.");
       return true;
     } catch (err) {
@@ -71,6 +74,7 @@ export const useAdminUserActions = ({ patchUser, removeUser }) => {
     try {
       await adminService.deleteUser(user.id);
       removeUser(user.id);
+      reload();
       setSuccess("User deleted successfully.");
     } catch (err) {
       logger.error("Failed to delete user:", err);

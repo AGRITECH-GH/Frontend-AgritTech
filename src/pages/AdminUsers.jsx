@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/context/useAuth";
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminUsersSkeleton from "@/components/admin/AdminUsersSkeleton";
 import UsersPageHeader from "@/components/admin/users/UsersPageHeader";
@@ -13,13 +14,17 @@ import { useAdminUserActions } from "@/hooks/useAdminUserActions";
 
 const AdminUsers = () => {
   const [searchParams] = useSearchParams();
+  const { user: currentUser } = useAuth();
   const list = useAdminUsers({
     initialSearch: searchParams.get("q") || searchParams.get("sellerId") || "",
   });
   const actions = useAdminUserActions(list);
   const [editingUser, setEditingUser] = useState(null);
+  const closeEditModal = useCallback(() => setEditingUser(null), []);
 
-  if (list.loading) {
+  // Only the first load replaces the page; later loads dim the table instead,
+  // so the filters keep their focus and values.
+  if (!list.hasLoaded) {
     return (
       <AdminLayout>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -45,7 +50,6 @@ const AdminUsers = () => {
           onFilterChange={list.setFilter}
           limit={list.limit}
           onPageSizeChange={list.changePageSize}
-          onApply={list.applyFilters}
           onClear={list.clearFilters}
         />
 
@@ -53,6 +57,8 @@ const AdminUsers = () => {
 
         <UsersTable
           users={list.users}
+          currentUserId={currentUser?.id}
+          loading={list.loading}
           updatingUserId={actions.updatingUserId}
           deletingUserId={actions.deletingUserId}
           onEdit={openEditModal}
@@ -71,9 +77,10 @@ const AdminUsers = () => {
           <EditUserModal
             key={editingUser.id}
             user={editingUser}
+            isSelf={editingUser.id === currentUser?.id}
             isSaving={actions.updatingUserId === editingUser.id}
             onSave={(form) => actions.saveUser(editingUser, form)}
-            onClose={() => setEditingUser(null)}
+            onClose={closeEditModal}
           />
         )}
       </main>
