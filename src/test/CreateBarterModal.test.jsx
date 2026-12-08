@@ -1,6 +1,7 @@
-/** The barter dialog can open already pointed at a listing chosen elsewhere. */
-import { render, screen, waitFor } from "@testing-library/react";
+/** The create barter form: choosing a listing, making the offer, sending it. */
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { barterService, listingsService } from "@/lib";
 import { useAuth } from "@/context/useAuth";
 import CreateBarterModal from "@/components/proposals/CreateBarterModal";
@@ -11,233 +12,233 @@ vi.mock("@/lib", () => ({
 }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 
+const tomatoes = { id: "l1", title: "Fresh Tomatoes", sellerId: "f1", location: "Kumasi", quantityAvailable: 20, unit: "CRATE" };
+const yam = { id: "l2", title: "White Yam", seller: { id: "f3" }, quantity: 8 };
+const maize = { id: "o1", title: "Maize", sellerId: "f2", unit: "KG", quantityAvailable: 50, status: "ACTIVE" };
+const soldBeans = { id: "o2", title: "Beans", sellerId: "f2", unit: "BAG", quantityAvailable: 0, status: "SOLD" };
+
+const fakeListings = (all = [tomatoes, yam, maize], own = [maize, soldBeans]) =>
+  listingsService.getListings.mockImplementation(async (params) => {
+    if (params?.mine) return { listings: own };
+    const q = params?.search?.toLowerCase();
+    return { listings: q ? all.filter((l) => l.title.toLowerCase().includes(q)) : all };
+  });
+
 beforeEach(() => {
   useAuth.mockReturnValue({ user: { id: "f2", role: "FARMER" } });
-  listingsService.getListings.mockResolvedValue({ listings: [] });
+  fakeListings();
 });
 
 afterEach(() => vi.clearAllMocks());
 
-test("opens on the offer details for the given listing", async () => {
+const renderModal = (props = {}) =>
   render(
-    <CreateBarterModal
-      isOpen
-      onClose={() => {}}
-      initialTargetListing={{ id: "l1", title: "Fresh Tomatoes" }}
-    />,
+    <MemoryRouter>
+      <CreateBarterModal isOpen onClose={() => {}} {...props} />
+    </MemoryRouter>,
   );
 
-  expect(await screen.findByText("You want to exchange for:")).toBeInTheDocument();
+const choose = async (user, title = "Fresh Tomatoes") => {
+  await user.click(await screen.findByRole("button", { name: new RegExp(title) }));
+  await screen.findByText("You want to exchange for:");
+};
+
+const fillOffer = async (user, quantity = "12.5") => {
+  await screen.findByRole("option", { name: "Maize (50 kg)" });
+  await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
+  await user.type(screen.getByLabelText("Offered quantity"), quantity);
+};
+
+test("opens on the offer for a listing chosen elsewhere", async () => {
+  renderModal({ initialTargetListing: { id: "l1", title: "Fresh Tomatoes" } });
+  expect(await screen.findByRole("dialog", { name: "Make your offer" })).toBeInTheDocument();
   expect(screen.getByText("Fresh Tomatoes")).toBeInTheDocument();
-  await waitFor(() => expect(listingsService.getListings).toHaveBeenCalled());
+});
+
+test("lists other farmers' listings with readable units", async () => {
+  renderModal();
+  expect(await screen.findByRole("dialog", { name: "Choose what you'd like" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /Fresh Tomatoes/ })).toHaveTextContent("Kumasi · 20 crates available");
+  expect(screen.getByRole("button", { name: /White Yam/ })).toHaveTextContent(/^White Yam8 available$/);
+  expect(screen.queryByRole("button", { name: /Maize/ })).not.toBeInTheDocument();
+});
+
+test("searches on the server as the farmer types", async () => {
+  const user = userEvent.setup();
+  renderModal();
+  await screen.findByRole("button", { name: /Fresh Tomatoes/ });
+
+  await user.type(screen.getByLabelText("Search for an item to barter for"), "yam");
+  expect(await screen.findByRole("button", { name: /White Yam/ })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Fresh Tomatoes/ })).not.toBeInTheDocument());
+  expect(listingsService.getListings).toHaveBeenCalledWith({ limit: 100, search: "yam" });
+
+  await user.type(screen.getByLabelText("Search for an item to barter for"), "zzz");
+  expect(await screen.findByText("No listings match “yamzzz”. Try another word.")).toBeInTheDocument();
+});
+
+test("says when nobody else has anything up", async () => {
+  fakeListings([], [maize]);
+  renderModal();
+  expect(await screen.findByText("No other farmers have listings up right now.")).toBeInTheDocument();
+});
+
+test("says when the listings couldn't load and tries again", async () => {
+  listingsService.getListings.mockRejectedValue(Object.assign(new Error("boom"), { status: 500 }));
+  const user = userEvent.setup();
+  renderModal();
+
+  expect(await screen.findByText("We couldn't load the listings. Please try again.")).toBeInTheDocument();
+  expect(screen.queryByText(/No other farmers/)).not.toBeInTheDocument();
+
+  fakeListings();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("button", { name: /Fresh Tomatoes/ })).toBeInTheDocument();
+});
+
+test("offers only the farmer's active listings", async () => {
+  const user = userEvent.setup();
+  renderModal();
+  await choose(user);
+
+  expect(await screen.findByRole("option", { name: "Maize (50 kg)" })).toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: /Beans/ })).not.toBeInTheDocument();
+});
+
+test("points to adding a listing when there's nothing to offer", async () => {
+  fakeListings([tomatoes], [soldBeans]);
+  renderModal({ initialTargetListing: tomatoes });
+
+  expect(await screen.findByRole("link", { name: "Add a listing" })).toHaveAttribute("href", "/farmer/inventory/add-product");
+  expect(screen.getByRole("button", { name: "Send offer" })).toBeDisabled();
+});
+
+test("choosing a listing moves on, and Back keeps the search", async () => {
+  const user = userEvent.setup();
+  renderModal();
+  await user.type(await screen.findByLabelText("Search for an item to barter for"), "tom");
+  await choose(user);
+
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByLabelText("Search for an item to barter for")).toHaveValue("tom");
+  expect(await screen.findByRole("button", { name: /Fresh Tomatoes/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("asks for a listing and an amount, and focuses the first problem", async () => {
+  const user = userEvent.setup();
+  renderModal({ initialTargetListing: tomatoes });
+  await screen.findByRole("option", { name: "Maize (50 kg)" });
+
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
+  const listing = screen.getByLabelText("Listing you are offering");
+  expect(listing).toHaveFocus();
+  expect(listing).toHaveAccessibleDescription("Choose one of your listings to offer.");
+  expect(screen.getByLabelText("Offered quantity")).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByText("Enter how much you're offering.")).toBeInTheDocument();
   expect(barterService.createBarterRequest).not.toHaveBeenCalled();
 });
 
-test("without a listing it starts by choosing one", async () => {
-  render(<CreateBarterModal isOpen onClose={() => {}} />);
+test("shows the unit and won't offer more than the farmer has", async () => {
+  const user = userEvent.setup();
+  renderModal({ initialTargetListing: tomatoes });
+  await fillOffer(user, "60");
 
-  await waitFor(() => expect(listingsService.getListings).toHaveBeenCalled());
-  expect(screen.queryByText("You want to exchange for:")).not.toBeInTheDocument();
+  expect(screen.getByText("kg")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
+  expect(screen.getByText("You have 50 kg of Maize.")).toBeInTheDocument();
+  expect(screen.getByText("That's more than you have. You can offer up to 50 kg.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Offered quantity")).toHaveFocus();
+
+  await user.clear(screen.getByLabelText("Offered quantity"));
+  await user.type(screen.getByLabelText("Offered quantity"), "abc");
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
+  expect(screen.getByText("Enter a number greater than 0.")).toBeInTheDocument();
+  expect(barterService.createBarterRequest).not.toHaveBeenCalled();
 });
 
-test("closes and says the photos failed when the proposal was sent without them", async () => {
-  listingsService.getListings.mockImplementation(async (params) => ({
-    listings: params?.mine ? [{ id: "o1", title: "Maize", seller: { id: "f2" }, unit: "KG", quantityAvailable: 50 }] : [],
-  }));
-  barterService.createBarterRequest.mockResolvedValue({ barterRequest: { id: "b9" } });
-  barterService.uploadBarterImages.mockRejectedValue(new Error("Not found"));
-  const onCreated = vi.fn();
+test("sends the offer, closes and reports it", async () => {
+  barterService.createBarterRequest.mockResolvedValue({ barterRequest: { id: "b1" } });
   const onClose = vi.fn();
+  const onCreated = vi.fn();
   const user = userEvent.setup();
-  render(
-    <CreateBarterModal isOpen onClose={onClose} onCreated={onCreated} initialTargetListing={{ id: "l1", title: "Fresh Tomatoes" }} />,
-  );
+  renderModal({ onClose, onCreated });
+  await choose(user);
+  await fillOffer(user);
+  await user.type(screen.getByLabelText("Message (optional)"), "  Fair swap?  ");
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
 
-  await screen.findByRole("option", { name: /Maize/ });
-  await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
-  await user.type(screen.getByLabelText("Offered quantity"), "10");
-  await user.upload(screen.getByLabelText(/photo|image/i), new File(["x"], "maize.jpg", { type: "image/jpeg" }));
-  await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-
-  await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ photosFailed: true }));
-  expect(barterService.createBarterRequest).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(onCreated).toHaveBeenCalled());
+  expect(barterService.createBarterRequest).toHaveBeenCalledWith({
+    targetListingId: "l1",
+    offeredListingId: "o1",
+    offeredQuantity: 12.5,
+    message: "Fair swap?",
+  });
+  expect(barterService.uploadBarterImages).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalled();
 });
 
-describe("choosing what to barter for and making the offer", () => {
-  const tomatoes = { id: "l1", title: "Fresh Tomatoes", owner: { id: "f1" }, location: "Kumasi", quantityAvailable: 20, unit: "crate" };
-  const yam = { id: "l2", title: "White Yam", sellerId: "f3", quantity: 8 };
-  const maize = { id: "o1", title: "Maize", seller: { id: "f2" }, unit: "KG", quantityAvailable: 50 };
-
-  beforeEach(() => {
-    listingsService.getListings.mockImplementation(async (params) => ({
-      listings: params?.mine ? [maize] : [tomatoes, yam, maize],
-    }));
-  });
-
-  const openAndChoose = async (user, title = "Fresh Tomatoes") => {
-    await user.click(await screen.findByRole("button", { name: new RegExp(title) }));
-    await screen.findByText("You want to exchange for:");
-  };
-
-  test("lists other farmers' listings and leaves out the farmer's own", async () => {
-    render(<CreateBarterModal isOpen onClose={() => {}} />);
-
-    expect(await screen.findByRole("heading", { name: "Create Barter Request" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /Fresh Tomatoes/ })).toHaveTextContent("Kumasi • 20 crate");
-    expect(screen.getByRole("button", { name: /White Yam/ })).toHaveTextContent("Unknown location • 8 KG");
-    expect(screen.queryByRole("button", { name: /Maize/ })).not.toBeInTheDocument();
-    expect(listingsService.getListings).toHaveBeenCalledWith({ limit: 100 });
-    expect(listingsService.getListings).toHaveBeenCalledWith({ limit: 100, ownerId: "f2", mine: true });
-  });
-
-  test("search narrows the list and says when nothing matches", async () => {
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={() => {}} />);
-    await screen.findByRole("button", { name: /Fresh Tomatoes/ });
-
-    await user.type(screen.getByLabelText("Search for an item to barter for"), "yam");
-    expect(screen.getByRole("button", { name: /White Yam/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Fresh Tomatoes/ })).not.toBeInTheDocument();
-
-    await user.type(screen.getByLabelText("Search for an item to barter for"), "zzz");
-    expect(screen.getByText("No listings found.")).toBeInTheDocument();
-  });
-
-  test("says when there is nothing to barter for", async () => {
-    listingsService.getListings.mockResolvedValue({ listings: [] });
-    render(<CreateBarterModal isOpen onClose={() => {}} />);
-    expect(await screen.findByText("No listings available.")).toBeInTheDocument();
-  });
-
-  test("choosing a listing moves on to the offer, and Back returns", async () => {
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={() => {}} />);
-    await openAndChoose(user);
-
-    expect(screen.getByRole("heading", { name: "Specify Your Offer" })).toBeInTheDocument();
-    expect(screen.getByText("Fresh Tomatoes")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Maize (50 KG)" })).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByRole("heading", { name: "Create Barter Request" })).toBeInTheDocument();
-  });
-
-  test("asks for a listing and a quantity before sending", async () => {
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={() => {}} />);
-    await openAndChoose(user);
-
-    await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-    expect(screen.getByText("Please select one of your listings.")).toBeInTheDocument();
-    expect(screen.getByText("Quantity is required.")).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText("Offered quantity"), "0");
-    await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-    expect(screen.getByText("Quantity must be greater than 0.")).toBeInTheDocument();
-    expect(barterService.createBarterRequest).not.toHaveBeenCalled();
-  });
-
-  test("sends the offer, closes and reports it", async () => {
-    barterService.createBarterRequest.mockResolvedValue({ barterRequest: { id: "b1" } });
-    const onClose = vi.fn();
-    const onCreated = vi.fn();
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={onClose} onCreated={onCreated} />);
-    await openAndChoose(user);
-
-    await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
-    await user.type(screen.getByLabelText("Offered quantity"), "12.5");
-    await user.type(screen.getByLabelText("Message (optional)"), "  Fair swap?  ");
-    await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ photosFailed: false }));
-    expect(barterService.createBarterRequest).toHaveBeenCalledWith({
-      targetListingId: "l1",
-      offeredListingId: "o1",
-      offeredQuantity: 12.5,
-      message: "Fair swap?",
-    });
-    expect(barterService.uploadBarterImages).not.toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  test("uploads the chosen photos to the new proposal", async () => {
-    barterService.createBarterRequest.mockResolvedValue({ data: { barter: { id: "b2" } } });
-    barterService.uploadBarterImages.mockResolvedValue({});
-    const onCreated = vi.fn();
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={() => {}} onCreated={onCreated} initialTargetListing={tomatoes} />);
-
-    await screen.findByRole("option", { name: /Maize/ });
-    await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
-    await user.type(screen.getByLabelText("Offered quantity"), "3");
-    const photo = new File(["x"], "maize.jpg", { type: "image/jpeg" });
-    await user.upload(screen.getByLabelText(/image/i), photo);
-    expect(screen.getByRole("img", { name: "maize.jpg" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ photosFailed: false }));
-    expect(barterService.uploadBarterImages).toHaveBeenCalledWith("b2", [photo]);
-  });
-
-  test("refuses more than three photos", async () => {
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={() => {}} initialTargetListing={tomatoes} />);
-    await screen.findByText("You want to exchange for:");
-
-    const photos = ["a", "b", "c", "d"].map((n) => new File(["x"], `${n}.jpg`, { type: "image/jpeg" }));
-    await user.upload(screen.getByLabelText(/image/i), photos);
-    expect(screen.getByText("You can upload up to 3 images.")).toBeInTheDocument();
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  });
-
-  test("shows why sending failed and stays open", async () => {
-    barterService.createBarterRequest.mockRejectedValue(new Error("Listing is no longer available"));
-    const onClose = vi.fn();
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={onClose} initialTargetListing={tomatoes} />);
-
-    await screen.findByRole("option", { name: /Maize/ });
-    await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
-    await user.type(screen.getByLabelText("Offered quantity"), "3");
-    await user.click(screen.getByRole("button", { name: "Send Barter Request" }));
-
-    expect(await screen.findByText("Listing is no longer available")).toBeInTheDocument();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Send Barter Request" })).toBeEnabled();
-  });
-
-  test("Cancel and the close button both close it", async () => {
-    const onClose = vi.fn();
-    const user = userEvent.setup();
-    render(<CreateBarterModal isOpen onClose={onClose} />);
-    await screen.findByRole("button", { name: /Fresh Tomatoes/ });
-
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    await user.click(screen.getByRole("button", { name: "Close modal" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  test("renders nothing while closed and starts over when reopened", async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<CreateBarterModal isOpen onClose={() => {}} />);
-    await openAndChoose(user);
-
-    rerender(<CreateBarterModal isOpen={false} onClose={() => {}} />);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-    rerender(<CreateBarterModal isOpen onClose={() => {}} />);
-    expect(await screen.findByRole("heading", { name: "Create Barter Request" })).toBeInTheDocument();
-  });
+test("doesn't ask for photos the server can't take yet", async () => {
+  renderModal({ initialTargetListing: tomatoes });
+  await screen.findByRole("option", { name: "Maize (50 kg)" });
+  expect(screen.queryByLabelText(/image|photo/i)).not.toBeInTheDocument();
 });
 
-test("keeps the search when going back from the offer", async () => {
-  listingsService.getListings.mockResolvedValue({ listings: [{ id: "l1", title: "Fresh Tomatoes", owner: { id: "f1" } }] });
+test.each([
+  [{ status: 400, message: "This listing is no longer available" }, "That listing isn't available any more. Choose another one."],
+  [{ status: 404, message: "Offered listing not found" }, "The listing you're offering isn't available any more. Choose another one."],
+  [{ status: 400, message: "targetListingId is required" }, "We couldn't send your offer. Please try again."],
+  [{ message: "Failed to fetch" }, "We couldn't reach FarmBridge. Check your connection and try again."],
+])("explains a failed send (%o) and stays open", async (error, shown) => {
+  barterService.createBarterRequest.mockRejectedValue(Object.assign(new Error(error.message), error));
+  const onClose = vi.fn();
   const user = userEvent.setup();
-  render(<CreateBarterModal isOpen onClose={() => {}} />);
-  await user.type(await screen.findByLabelText("Search for an item to barter for"), "tom");
-  await user.click(await screen.findByRole("button", { name: /Fresh Tomatoes/ }));
-  await user.click(screen.getByRole("button", { name: "Back" }));
-  expect(screen.getByLabelText("Search for an item to barter for")).toHaveValue("tom");
+  renderModal({ onClose, initialTargetListing: tomatoes });
+  await fillOffer(user, "3");
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(shown);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Send offer" })).toBeEnabled();
+});
+
+test("Cancel and Escape close it; clicking outside doesn't", async () => {
+  const onClose = vi.fn();
+  const user = userEvent.setup();
+  renderModal({ onClose });
+  await screen.findByRole("button", { name: /Fresh Tomatoes/ });
+
+  await user.click(document.body);
+  expect(onClose).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledTimes(2);
+});
+
+test("Escape does nothing while the offer is sending", async () => {
+  let finish;
+  barterService.createBarterRequest.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const onClose = vi.fn();
+  const user = userEvent.setup();
+  renderModal({ onClose, initialTargetListing: tomatoes });
+  await fillOffer(user, "3");
+  await user.click(screen.getByRole("button", { name: "Send offer" }));
+
+  expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
+  await user.keyboard("{Escape}");
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => finish({}));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("renders nothing while closed and starts over when reopened", async () => {
+  const user = userEvent.setup();
+  const { rerender } = renderModal();
+  await choose(user);
+
+  rerender(<MemoryRouter><CreateBarterModal isOpen={false} onClose={() => {}} /></MemoryRouter>);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  rerender(<MemoryRouter><CreateBarterModal isOpen onClose={() => {}} /></MemoryRouter>);
+  expect(await screen.findByRole("dialog", { name: "Choose what you'd like" })).toBeInTheDocument();
 });

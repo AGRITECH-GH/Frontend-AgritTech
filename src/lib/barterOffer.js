@@ -4,47 +4,42 @@
  */
 import { getIdentifier } from "@/lib/dashboardUtils";
 import { getListingOwnerId, normalizeId } from "@/lib/barterProposals";
-
-export const MAX_BARTER_IMAGES = 3;
+import { formatUnit } from "@/lib/marketplaceListings";
 
 export const getListingId = (listing) => listing?.id || listing?._id || null;
 
 export const getListingTitle = (listing) =>
-  listing?.title || listing?.name || listing?.productName || "Untitled Listing";
+  listing?.title || listing?.name || listing?.productName || "Untitled listing";
 
-export const getListingStock = (listing) => listing.quantityAvailable ?? listing.quantity ?? 0;
+export const getListingStock = (listing) => Number(listing?.quantityAvailable ?? listing?.quantity ?? 0);
 
-/** A listing without a unit reads as KG. */
-export const getListingUnit = (listing) => listing.unit || "KG";
+/** "20 crates", "1 crate", "5 kg"; just the number when the unit isn't known. */
+export const describeAmount = (quantity, unit) => {
+  const label = formatUnit(unit);
+  if (!label) return String(quantity);
+  const plural = Number(quantity) !== 1 && label !== "kg" ? "s" : "";
+  return `${quantity} ${label}${plural}`;
+};
 
-/** "20 crate". */
-export const describeListingStock = (listing) => `${getListingStock(listing)} ${getListingUnit(listing)}`;
+export const describeListingStock = (listing) => describeAmount(getListingStock(listing), listing?.unit);
+
+/** "Kumasi · 20 crates available", leaving out the place when it isn't known. */
+export const describeListingDetails = (listing) =>
+  [listing?.location, `${describeListingStock(listing)} available`].filter(Boolean).join(" · ");
 
 export const getUserId = (user) => normalizeId(getIdentifier(user));
 
-/**
- * The farmer's own listings (to offer) and everyone else's (to ask for).
- * A listing counts as the farmer's own by its owner or by being in their
- * own list.
- */
-export const splitBarterListings = (allListings, ownListings, userId) => {
-  const own = ownListings.filter((listing) => getListingOwnerId(listing) === userId);
-  const ownIds = new Set(own.map((listing) => normalizeId(getListingId(listing))).filter(Boolean));
+const isActive = (listing) => !listing?.status || String(listing.status).toUpperCase() === "ACTIVE";
 
-  const targets = allListings.filter((listing) => {
-    const listingId = normalizeId(getListingId(listing));
-    const isOwnById = Boolean(listingId && ownIds.has(listingId));
-    const isOwnByOwner = Boolean(userId && getListingOwnerId(listing) === userId);
-    return !isOwnById && !isOwnByOwner;
-  });
+/** The farmer's own listings that can be offered: theirs and still up. */
+export const pickOfferableListings = (listings, userId) =>
+  listings.filter((listing) => getListingOwnerId(listing) === userId && isActive(listing));
 
-  return { own, targets };
-};
+/** Listings the farmer can ask for: anyone else's. */
+export const pickTargetListings = (listings, userId) =>
+  listings.filter((listing) => !userId || getListingOwnerId(listing) !== userId);
 
-export const searchListingsByTitle = (listings, term) => {
-  const query = term.toLowerCase().trim();
-  return listings.filter((listing) => getListingTitle(listing).toLowerCase().includes(query));
-};
+export const SEARCH_DELAY_MS = 300;
 
 export const EMPTY_OFFER = {
   targetListingId: "",
@@ -53,13 +48,27 @@ export const EMPTY_OFFER = {
   message: "",
 };
 
+export const MESSAGE_MAX_LENGTH = 1000;
+
+/** The fields in the order the form shows them, for focusing the first problem. */
+export const OFFER_FIELDS = ["offeredListingId", "offeredQuantity", "message"];
+
 /** Problems with the offer, by field; empty when it can be sent. */
-export const validateBarterOffer = (offer) => {
+export const validateBarterOffer = (offer, offeredListing) => {
   const errors = {};
-  if (!offer.targetListingId) errors.targetListingId = "Please select a listing to barter for.";
-  if (!offer.offeredListingId) errors.offeredListingId = "Please select one of your listings.";
-  if (!offer.offeredQuantity) errors.offeredQuantity = "Quantity is required.";
-  else if (Number(offer.offeredQuantity) <= 0) errors.offeredQuantity = "Quantity must be greater than 0.";
+  if (!offer.offeredListingId) errors.offeredListingId = "Choose one of your listings to offer.";
+
+  const raw = String(offer.offeredQuantity).trim();
+  const quantity = Number(raw);
+  if (!raw) errors.offeredQuantity = "Enter how much you're offering.";
+  else if (!Number.isFinite(quantity) || quantity <= 0) errors.offeredQuantity = "Enter a number greater than 0.";
+  else if (offeredListing && quantity > getListingStock(offeredListing)) {
+    errors.offeredQuantity = `That's more than you have. You can offer up to ${describeListingStock(offeredListing)}.`;
+  }
+
+  if (offer.message.trim().length > MESSAGE_MAX_LENGTH) {
+    errors.message = `Keep the message to ${MESSAGE_MAX_LENGTH} characters.`;
+  }
   return errors;
 };
 
@@ -68,18 +77,27 @@ export const buildBarterRequest = (offer) => {
   return {
     targetListingId: offer.targetListingId,
     offeredListingId: offer.offeredListingId,
-    offeredQuantity: Number(offer.offeredQuantity),
+    offeredQuantity: Number(String(offer.offeredQuantity).trim()),
     ...(message ? { message } : {}),
   };
 };
 
-/** The new proposal's id, whichever shape the response took. */
-export const readBarterId = (response) =>
-  response?.barterRequest?.id ||
-  response?.barter?.id ||
-  response?.data?.barterRequest?.id ||
-  response?.data?.barter?.id ||
-  null;
+const CONNECTION_PROBLEM = "We couldn't reach FarmBridge. Check your connection and try again.";
 
-export const describeCreateBarterError = (err) =>
-  err.message || "Failed to create barter request. Please try again.";
+export const describeListingsLoadError = (err) =>
+  err?.status ? "We couldn't load the listings. Please try again." : CONNECTION_PROBLEM;
+
+const TARGET_GONE = "That listing isn't available any more. Choose another one.";
+
+/** Why sending the offer failed, in words for the farmer. */
+export const describeCreateBarterError = (err) => {
+  if (!err?.status) return CONNECTION_PROBLEM;
+  const said = String(err.message || "");
+  if (/offered listing/i.test(said)) return "The listing you're offering isn't available any more. Choose another one.";
+  if (err.status === 404 || /no longer available/i.test(said)) return TARGET_GONE;
+  if (/own listing/i.test(said) && err.status === 400) return "You can't barter for your own listing.";
+  if (err.status === 403) return "You can only offer your own listings.";
+  if (err.status === 409) return "You already have an open offer for this listing.";
+  if (err.status === 429) return "Too many tries in a short time. Wait a few minutes and try again.";
+  return "We couldn't send your offer. Please try again.";
+};

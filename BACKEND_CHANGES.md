@@ -199,9 +199,10 @@ says how, so the workaround can be removed once the backend is fixed.
   proposal is created first, so the photos are lost.
 - **Change:** register the route (with the upload middleware the controller
   expects) for the requester only.
-- **Frontend today:** when the upload fails after the proposal was created,
-  the barter form closes and the page says the proposal was sent without its
-  photos, so nobody resubmits and sends it twice.
+- **Frontend today:** the barter form doesn't offer photos, since every
+  upload would fail. Once the route exists, bring back the photo field and
+  upload from commit 647faf9 (`OfferPhotosField`, `useOfferPhotos`), which
+  uploads after the proposal is created and says so if the photos fail.
 
 ### 17. Unpaid online orders keep their stock
 
@@ -313,6 +314,21 @@ says how, so the workaround can be removed once the backend is fixed.
   `profilePhotoUrl`.
 - **Frontend today:** shows a plain placeholder instead of photos and leaves
   the unit off amounts it can't name.
+
+### 27. Barter offers aren't checked
+
+- **Where:** `createBarterRequest` in `src/controllers/barterController.js`
+- **Problem:** the offered listing only has to belong to the requester: it
+  can be paused, sold or expired. `offeredQuantity` is parsed but never
+  checked, so it can be zero, negative or more than the listing holds. The
+  same farmer can also send any number of pending requests for the same
+  listing.
+- **Change:** require the offered listing to be `ACTIVE`; reject a quantity
+  that isn't a positive number or exceeds its `quantityAvailable`; answer 409
+  when the requester already has a pending request for the target listing.
+- **Frontend today:** offers only active listings, caps the amount at what
+  the listing holds, and shows "You already have an open offer for this
+  listing." for a 409.
 
 ## Product decisions with a backend side
 
