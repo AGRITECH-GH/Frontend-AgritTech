@@ -221,6 +221,29 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change (optional):** add a `DRAFT` status if "never published" and
   "taken down for now" should be shown differently.
 
+### 20. Admins can only see active listings
+
+- **Where:** `src/routes/adminRoutes.js` (no listings endpoint today)
+- **Problem:** the admin listings page has to use the public
+  `GET /api/listings`, which returns only `ACTIVE` listings and only the
+  seller's id and name. Admins can't see paused, sold or expired listings, and
+  can't see the seller's email.
+- **Change:** add `GET /api/admin/listings`, admin only, with the same filters
+  and pagination as the public endpoint plus `status` (any status, or all), and
+  include the seller's email. Keep item 1's restriction on the public endpoint.
+- **Frontend today:** the page is called "Active Listings" and says it shows
+  what buyers can see. The seller's email appears whenever a listing carries
+  one. Once the endpoint exists, add a status filter and column and rename the
+  page "All Listings".
+
+### 21. Admins can't moderate listings
+
+- **Where:** `src/routes/adminRoutes.js`, `src/routes/listingRoutes.js`
+- **Problem:** only the seller (FARMER or AGENT) can update or delete a
+  listing. An admin who finds a fraudulent or wrong listing can't take it down.
+- **Change:** add admin actions to pause and to remove a listing, ideally with
+  a reason that is recorded and sent to the seller.
+
 ## Product decisions with a backend side
 
 - **Escrow.** The barter page's banner talks about "digital escrow", but nothing
