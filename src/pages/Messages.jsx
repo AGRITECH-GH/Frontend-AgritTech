@@ -1,50 +1,35 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import ConversationList from "@/components/messages/ConversationList";
 import ConversationThread from "@/components/messages/ConversationThread";
 import NoConversationOpen from "@/components/messages/NoConversationOpen";
 import { useAuth } from "@/context/useAuth";
-import { useConversationMessages } from "@/hooks/useConversationMessages";
 import { useConversations } from "@/hooks/useConversations";
+import { getHomePath } from "@/lib/roleHome";
 
+/**
+ * Full-screen messages: the conversation list beside the open conversation,
+ * or one at a time on small screens.
+ */
 export default function Messages() {
   const { conversationId } = useParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const list = useConversations();
-  const thread = useConversationMessages(conversationId, list.conversations);
-
-  const goBack = () => {
-    if (window.history.length > 1) {
-      navigate(-1);
-      return;
-    }
-    navigate("/marketplace");
-  };
-
-  const recordSent = (message) => {
-    thread.addMessage(message);
-    list.recordSent(conversationId, message);
-  };
+  const list = useConversations(conversationId);
+  const conversation = list.conversations.find((c) => c.id === conversationId) ?? null;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] bg-surface">
-      <ConversationList
-        list={list}
-        activeId={conversationId}
-        onOpen={(conversation) => navigate(`/messages/${conversation.id}`)}
-        onBack={goBack}
-      />
+    <div className="flex h-[100dvh] bg-surface">
+      <ConversationList list={list} activeId={conversationId} homePath={getHomePath(user?.role)} />
 
       <main className={`flex-1 flex-col overflow-hidden ${!conversationId ? "hidden md:flex" : "flex"}`}>
         {!conversationId ? (
           <NoConversationOpen />
         ) : (
           <ConversationThread
+            key={conversationId}
             conversationId={conversationId}
-            thread={thread}
+            conversation={conversation}
             userId={user?.id}
-            onSent={recordSent}
-            onBack={goBack}
+            onSent={(message) => list.recordSent(conversationId, message)}
           />
         )}
       </main>

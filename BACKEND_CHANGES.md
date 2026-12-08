@@ -175,9 +175,25 @@ says how, so the workaround can be removed once the backend is fixed.
   "already verified" reply.
 - **Frontend today:** treats "already verified" as paid.
 
+### 15. A conversation's first page holds its oldest messages
+
+- **Where:** `getMessages` in `src/controllers/messageController.js`
+- **Problem:** messages are sorted oldest first (`sentAt asc`) and paged from
+  there, so `page=1` is the start of the conversation. A client that asks for
+  the first page never sees anything after the 30th message, including what
+  it has just sent.
+- **Change:** sort newest first and return each page oldest-to-newest for
+  display, or accept a `before=<messageId or time>` cursor that returns the
+  messages just before it. Either way the newest messages should be one
+  request away.
+- **Frontend today:** asks for page 1 to learn the total, then for the last
+  page (and the one before it when the last page is short). "Load earlier
+  messages" walks back a page at a time. New messages are checked for by
+  asking for the page the newest one was on.
+
 ## Missing features
 
-### 15. Sorting the listings
+### 16. Sorting the listings
 
 - **Where:** `getAllListings` in `src/controllers/listingController.js`
 - **Problem:** results are always ordered newest first (`createdAt desc`), so
@@ -188,7 +204,7 @@ says how, so the workaround can be removed once the backend is fixed.
   one page. Once the backend sorts, send `sort` (it is already in the
   marketplace's address) and drop that label.
 
-### 16. Ordering only the cart items the buyer ticked
+### 17. Ordering only the cart items the buyer ticked
 
 - **Where:** `validateCart` in `src/controllers/cartController.js` and
   `createOrder` in `src/controllers/orderController.js`
@@ -197,7 +213,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change:** accept an optional list of cart item ids in both. When it is
   present, validate and order only those items, and leave the rest in the cart.
 
-### 17. Commission and payouts for field agents
+### 18. Commission and payouts for field agents
 
 - **Where:** `src/routes/agentRoutes.js`
 - **Problem:** there is no endpoint for an agent's earned commission or payouts,
@@ -206,14 +222,14 @@ says how, so the workaround can be removed once the backend is fixed.
   commission and payout history. This first needs a decision on how commission
   is worked out from the orders of the farmers they manage.
 
-### 18. Inventory value over time
+### 19. Inventory value over time
 
 - **Problem:** the farmer's inventory value has no history, so the Inventory
   page can't show a trend (the "+2.5%" it used to show was made up).
 - **Change (optional):** store periodic snapshots of each farmer's inventory
   value, and expose them for the trend.
 
-### 19. Telling drafts apart from paused listings
+### 20. Telling drafts apart from paused listings
 
 - **Where:** the `ListingStatus` enum in `prisma/schema.prisma`
 - **Problem:** saving a draft and pausing a published listing both store
@@ -221,7 +237,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change (optional):** add a `DRAFT` status if "never published" and
   "taken down for now" should be shown differently.
 
-### 20. Admins can only see active listings
+### 21. Admins can only see active listings
 
 - **Where:** `src/routes/adminRoutes.js` (no listings endpoint today)
 - **Problem:** the admin listings page has to use the public
@@ -236,13 +252,25 @@ says how, so the workaround can be removed once the backend is fixed.
   one. Once the endpoint exists, add a status filter and column and rename the
   page "All Listings".
 
-### 21. Admins can't moderate listings
+### 22. Admins can't moderate listings
 
 - **Where:** `src/routes/adminRoutes.js`, `src/routes/listingRoutes.js`
 - **Problem:** only the seller (FARMER or AGENT) can update or delete a
   listing. An admin who finds a fraudulent or wrong listing can't take it down.
 - **Change:** add admin actions to pause and to remove a listing, ideally with
   a reason that is recorded and sent to the seller.
+
+### 23. Realtime messages in the browser
+
+- **Where:** `src/config/pusher.js`; the frontend's `pusher-js` is installed
+  but unused
+- **Problem:** `sendMessage` already pushes a `new-message` event to
+  `private-user-<id>`, but private channels need an auth endpoint, and there
+  is none, so the browser can't subscribe. The Messages page checks for new
+  messages every 5 seconds and the conversation list every 10.
+- **Change:** add `POST /api/pusher/auth` that authorises a signed-in user for
+  their own `private-user-<id>` channel only. The frontend can then subscribe
+  and drop the polling.
 
 ## Product decisions with a backend side
 

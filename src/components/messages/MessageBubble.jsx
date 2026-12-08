@@ -1,8 +1,9 @@
-import { formatTimeAgo } from "@/lib/messages";
+import { formatFullTime, formatMessageTime } from "@/lib/messages";
 
-export default function MessageBubble({ message, isMine }) {
+/** One message. Screen readers hear who sent it; sighted users see it from the side and colour. */
+export default function MessageBubble({ message, isMine, senderName }) {
   return (
-    <div className={`flex ${isMine ? "justify-end" : "justify-start"} mb-2`}>
+    <li className={`flex ${isMine ? "justify-end" : "justify-start"} mb-2`}>
       <div
         className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
           isMine
@@ -10,9 +11,14 @@ export default function MessageBubble({ message, isMine }) {
             : "bg-white border border-border text-foreground rounded-bl-sm"
         }`}
       >
+        <span className="sr-only">{isMine ? "You" : senderName || "They"} said:</span>
         <p className="whitespace-pre-wrap break-words">{message.content}</p>
-        <p className={`mt-1 text-xs ${isMine ? "text-green-100" : "text-muted"}`}>{formatTimeAgo(message.sentAt)}</p>
+        <p className={`mt-1 text-xs ${isMine ? "text-green-100" : "text-muted"}`}>
+          <time dateTime={new Date(message.sentAt).toISOString()} title={formatFullTime(message.sentAt)}>
+            {formatMessageTime(message.sentAt)}
+          </time>
+        </p>
       </div>
-    </div>
+    </li>
   );
 }
