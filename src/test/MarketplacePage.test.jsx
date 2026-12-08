@@ -54,11 +54,18 @@ const respond = ({ listings = LISTINGS, total = listings.length, totalPages = 1,
     pagination: { page, limit: 12, total, totalPages },
 });
 
-let navigateTo;
+/** Shows the address, and stands in for the navbar's search box. */
 const NavigateProbe = () => {
-    navigateTo = useNavigate();
+    const navigate = useNavigate();
     const location = useLocation();
-    return <p data-testid="location">{location.pathname + location.search}</p>;
+    return (
+        <>
+            <p data-testid="location">{location.pathname + location.search}</p>
+            <button type="button" onClick={() => navigate("/marketplace?search=okra")}>
+                navbar search for okra
+            </button>
+        </>
+    );
 };
 
 const renderMarketplace = async (entry = "/marketplace") => {
@@ -184,8 +191,8 @@ describe("Marketplace page", () => {
     });
 
     test("follows a new search from the navbar", async () => {
-        await renderMarketplace();
-        navigateTo("/marketplace?search=okra");
+        const user = await renderMarketplace();
+        await user.click(screen.getByRole("button", { name: "navbar search for okra" }));
         await waitFor(() => expect(lastQuery()).toMatchObject({ search: "okra", page: 1 }));
     });
 
