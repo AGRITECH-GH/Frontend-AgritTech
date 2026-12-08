@@ -1,6 +1,5 @@
 import { FileDown } from "lucide-react";
 import { useLedger } from "@/hooks/useLedger";
-import { useAuth } from "@/context/AuthContext";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import LedgerStatCard from "@/components/ledger/LedgerStatCard";
 import TransactionsTable from "@/components/ledger/TransactionsTable";
@@ -8,9 +7,7 @@ import LedgerSkeleton from "@/components/ledger/LedgerSkeleton";
 import Footer from "@/components/Footer";
 
 const Ledger = () => {
-  const { user: authUser } = useAuth();
   const {
-    user,
     loading,
     stats,
     paginated,
@@ -27,26 +24,10 @@ const Ledger = () => {
     onDownloadPDF,
   } = useLedger();
 
-  const displayName =
-    authUser?.name ||
-    authUser?.fullName ||
-    user?.name ||
-    user?.fullName ||
-    "Farmer Joe";
-  const navbarUser = {
-    name: displayName,
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      user?.profilePhotoUrl ||
-      user?.avatarUrl ||
-      null,
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar user={navbarUser} />
+        <DashboardNavbar />
         <LedgerSkeleton />
         <Footer />
       </div>
@@ -55,7 +36,7 @@ const Ledger = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <DashboardNavbar user={navbarUser} />
+      <DashboardNavbar />
 
       <main className="container py-6 lg:py-8">
         {/* ── Page header ── */}
@@ -103,7 +84,6 @@ const Ledger = () => {
           currentPage={currentPage}
           totalPages={totalPages}
           onPageChange={setCurrentPage}
-          totalFiltered={totalFiltered}
         />
 
         {/* ── Total filtered period ── */}

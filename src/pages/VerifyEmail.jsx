@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -8,14 +8,31 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
-import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
 import { authService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
+import PublicNavbar from "@/components/public/PublicNavbar";
+import {
+  getLoginPath,
+  getSafeRedirect,
+  getSignUpPath,
+  takePostVerifyRedirect,
+} from "@/lib/authRedirect";
+import { getHomePath } from "@/lib/roleHome";
+
+/**
+ * Buyers go back to what they were doing (say, their cart) when sign-up
+ * remembered it; everyone else goes to their home page.
+ */
+const getPathAfterVerifying = (role) => {
+  const saved = takePostVerifyRedirect();
+  return role === "BUYER" && saved ? saved : getHomePath(role);
+};
 
 export default function VerifyEmail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const redirectPath = getSafeRedirect(`?${searchParams.toString()}`);
   const { verifyEmail } = useAuth();
 
   const tokenParam = (searchParams.get("token") || "").trim();
@@ -28,16 +45,6 @@ export default function VerifyEmail() {
   const [verified, setVerified] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-
-  const getRedirectPath = useMemo(
-    () => (role) => {
-      if (role === "ADMIN") return "/admin/dashboard";
-      if (role === "AGENT") return "/agent/dashboard";
-      if (role === "BUYER") return "/marketplace";
-      return "/farmer/dashboard";
-    },
-    [],
-  );
 
   useEffect(() => {
     if (!isTokenFlow) return;
@@ -61,7 +68,7 @@ export default function VerifyEmail() {
         const role = response?.user?.role;
         setTimeout(() => {
           if (!active) return;
-          navigate(getRedirectPath(role), { replace: true });
+          navigate(getPathAfterVerifying(role), { replace: true });
         }, 1000);
       } catch (err) {
         if (!active) return;
@@ -79,7 +86,7 @@ export default function VerifyEmail() {
     return () => {
       active = false;
     };
-  }, [getRedirectPath, isTokenFlow, navigate, tokenParam, verifyEmail]);
+  }, [isTokenFlow, navigate, tokenParam, verifyEmail]);
 
   const handleResend = async () => {
     if (!emailParam || loading) return;
@@ -106,28 +113,7 @@ export default function VerifyEmail() {
       className="min-h-screen flex flex-col"
       style={{ backgroundColor: "#f0f2ec" }}
     >
-      <nav className="sticky top-0 z-50 border-b border-border bg-white">
-        <div className="container flex h-12 items-center justify-between md:h-14">
-          <Link
-            to="/"
-            className="flex items-center gap-1.5 text-base font-semibold text-foreground"
-          >
-            <img
-              src={logo}
-              alt="FarmBridge logo"
-              className="h-6 w-6 shrink-0"
-            />
-            <span>FarmBridge</span>
-          </Link>
-
-          <Link
-            to="/login"
-            className="rounded-full bg-green-100 px-5 py-2 text-sm font-bold text-gray-900 transition-colors hover:bg-green-200"
-          >
-            Sign In
-          </Link>
-        </div>
-      </nav>
+      <PublicNavbar loginPath={getLoginPath(redirectPath)} />
 
       <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
         <motion.section
@@ -175,7 +161,7 @@ export default function VerifyEmail() {
                   )}
                   {!verifying &&
                     verified &&
-                    "Success. Redirecting to your dashboard..."}
+                    "Success. Taking you in..."}
                 </div>
               )}
             </>
@@ -223,12 +209,12 @@ export default function VerifyEmail() {
 
           <div className="mt-6 flex flex-col gap-2 text-sm">
             <Link
-              to="/login"
+              to={getLoginPath(redirectPath)}
               className="inline-flex items-center justify-center gap-1 font-semibold text-green-600 hover:text-green-700"
             >
               Continue to Sign In <ArrowRight size={14} />
             </Link>
-            <Link to="/signup" className="text-gray-500 hover:text-gray-700">
+            <Link to={getSignUpPath(redirectPath)} className="text-gray-500 hover:text-gray-700">
               Wrong email? Sign up again
             </Link>
           </div>

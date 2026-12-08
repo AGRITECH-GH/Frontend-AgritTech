@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@/context/AuthContext";
 import { adminService } from "@/lib";
 import AdminLayout from "@/components/admin/AdminLayout";
 import Skeleton from "@/components/ui/skeleton";
@@ -63,7 +62,6 @@ const formatDate = (value) => {
 };
 
 const AdminRevenue = () => {
-  const { user: authUser } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState("");
   const [orderPage, setOrderPage] = useState(1);
@@ -79,15 +77,6 @@ const AdminRevenue = () => {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState(null);
 
-  const sidebarAdmin = {
-    name: authUser?.fullName || authUser?.name || authUser?.username || "Admin",
-    email: authUser?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      null,
-  };
 
   const ordersQuery = useMemo(
     () => ({
@@ -147,7 +136,7 @@ const AdminRevenue = () => {
 
   if (ordersLoading) {
     return (
-      <AdminLayout admin={sidebarAdmin}>
+      <AdminLayout>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <AdminRevenueSkeleton />
         </main>
@@ -156,7 +145,7 @@ const AdminRevenue = () => {
   }
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-6 rounded-2xl border border-border/60 bg-gradient-to-r from-emerald-50 to-white p-5 pl-12 shadow-sm lg:pl-5">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">

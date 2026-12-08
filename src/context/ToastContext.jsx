@@ -1,9 +1,9 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
+import { ToastContext } from "@/context/useToast";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, XCircle, AlertCircle, Info, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const ToastContext = createContext(null);
 
 let _toastCounter = 0;
 
@@ -138,12 +138,4 @@ const ToastItem = ({ toast, onRemove }) => {
       </button>
     </motion.div>
   );
-};
-
-export const useToast = () => {
-  const context = useContext(ToastContext);
-  if (!context) {
-    throw new Error("useToast must be used within a ToastProvider");
-  }
-  return context;
 };

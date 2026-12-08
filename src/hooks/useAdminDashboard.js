@@ -2,17 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { adminService, listingsService } from "@/lib";
 import { logger } from "@/lib/logger";
 
-const IS_TEST = import.meta.env.MODE === "test";
-
 // ---------------------------------------------------------------------------
-// Mock data – replace with API calls when backend is ready
+// Defaults shown until the API responds
 // ---------------------------------------------------------------------------
-
-const DEFAULT_ADMIN = {
-  name: "Super Admin",
-  email: "admin@agrimarket.io",
-  avatarUrl: null,
-};
 
 const DEFAULT_STATS = [
   {
@@ -59,12 +51,11 @@ import {
 const PAGE_SIZE = 3;
 
 export function useAdminDashboard() {
-  const [admin] = useState(DEFAULT_ADMIN);
   const [stats, setStats] = useState(DEFAULT_STATS);
   const [chartData, setChartData] = useState(DEFAULT_CHART_DATA);
   const [regionalFocus, setRegionalFocus] = useState(DEFAULT_REGIONAL_FOCUS);
   const [users, setUsers] = useState([]);
-  const [loadingStats, setLoadingStats] = useState(!IS_TEST);
+  const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [dateRange, setDateRange] = useState("Last 30 Days");
@@ -98,10 +89,6 @@ export function useAdminDashboard() {
   );
 
   useEffect(() => {
-    if (IS_TEST) {
-      return;
-    }
-
     let cancelled = false;
 
     const fetchAdminData = async () => {
@@ -254,7 +241,6 @@ export function useAdminDashboard() {
   };
 
   return {
-    admin,
     stats,
     loadingStats,
     statsError,

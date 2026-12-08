@@ -1,7 +1,6 @@
 import { Search, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAdminDashboard } from "@/hooks/useAdminDashboard";
-import { useAuth } from "@/context/AuthContext";
 import AdminLayout from "@/components/admin/AdminLayout";
 import StatCard from "@/components/dashboard/StatCard";
 import ListingActivityChart from "@/components/admin/ListingActivityChart";
@@ -11,9 +10,7 @@ import AdminDashboardSkeleton from "@/components/admin/AdminDashboardSkeleton";
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const { user: authUser } = useAuth();
   const {
-    admin,
     stats,
     loadingStats,
     statsError,
@@ -34,33 +31,17 @@ const AdminDashboard = () => {
     onReviewRegion,
   } = useAdminDashboard();
 
-  const sidebarAdmin = {
-    name:
-      authUser?.fullName ||
-      authUser?.name ||
-      authUser?.username ||
-      admin?.name ||
-      "Admin",
-    email: authUser?.email || admin?.email || "",
-    avatarUrl:
-      authUser?.profilePhotoUrl ||
-      authUser?.avatarUrl ||
-      authUser?.profileImage ||
-      admin?.profilePhotoUrl ||
-      admin?.avatarUrl ||
-      null,
-  };
 
   if (loadingStats) {
     return (
-      <AdminLayout admin={sidebarAdmin}>
+      <AdminLayout>
         <AdminDashboardSkeleton />
       </AdminLayout>
     );
   }
 
   return (
-    <AdminLayout admin={sidebarAdmin}>
+    <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* ── Page header ── */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

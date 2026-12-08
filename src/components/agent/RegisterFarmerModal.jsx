@@ -1,24 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 
-const GHANA_REGIONS = [
-  "Ahafo",
-  "Ashanti",
-  "Bono",
-  "Bono East",
-  "Central",
-  "Eastern",
-  "Greater Accra",
-  "North East",
-  "Northern",
-  "Oti",
-  "Savannah",
-  "Upper East",
-  "Upper West",
-  "Volta",
-  "Western",
-  "Western North",
-];
 
 const INITIAL_FORM = {
   fullName: "",
@@ -39,12 +22,11 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
 
-  useEffect(() => {
-    if (isOpen) {
-      setErrors({});
-      setSubmitError("");
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    setErrors({});
+    setSubmitError("");
+    onClose();
+  };
 
   const isValid = useMemo(
     () =>
@@ -139,7 +121,7 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-      <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
 
       <div
         role="dialog"
@@ -161,7 +143,7 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
             aria-label="Close modal"
           >
@@ -382,7 +364,7 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="rounded-xl border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
               disabled={isSubmitting}
             >

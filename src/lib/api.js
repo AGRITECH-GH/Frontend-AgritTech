@@ -1,11 +1,48 @@
-// src/lib/api.js
 import { getAccessToken, setAccessToken, clearAccessToken } from "./tokenStore";
-// API Configuration and Utilities
+
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 const DEFAULT_TIMEOUT_MS = 20000;
 
-// REMOVED: getAccessToken / setAccessToken inline functions
-// They now live in tokenStore.js
+/** The server answered, but not with what the caller asked for. */
+export class ApiError extends Error {
+  constructor(message, status, data = {}) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+const readJsonBody = async (response) => {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (response.ok) {
+      throw new ApiError("Unexpected response from the server.", response.status);
+    }
+    return {};
+  }
+};
+
+const refreshAccessToken = async (timeoutMs) => {
+  const refreshResponse = await fetchWithTimeout(
+    `${API_BASE_URL}/api/auth/refresh`,
+    { method: "POST", credentials: "include" },
+    timeoutMs,
+  );
+  if (!refreshResponse.ok) return false;
+  const data = await refreshResponse.json();
+  setAccessToken(data.accessToken);
+  return true;
+};
+
+const endSession = () => {
+  clearAccessToken();
+  window.dispatchEvent(new CustomEvent("auth:unauthorized"));
+  return new ApiError("Session expired. Please log in again.", 401);
+};
 
 const getHeaders = (isFormData = false) => {
   const headers = {};
@@ -58,38 +95,16 @@ const apiFetch = async (endpoint, options = {}) => {
   const isAuthEndpoint = endpoint.startsWith("/api/auth/");
 
   if (response.status === 401 && !isAuthEndpoint) {
-    let refreshSucceeded = false;
-    try {
-      const refreshResponse = await fetchWithTimeout(
-        `${API_BASE_URL}/api/auth/refresh`,
-        { method: "POST", credentials: "include" },
-        timeoutMs
-      );
-      if (refreshResponse.ok) {
-        const data = await refreshResponse.json();
-        setAccessToken(data.accessToken);
-        refreshSucceeded = true;
-      }
-    } catch {
-      // network error during refresh — treat as session expired
-    }
-
-    if (!refreshSucceeded) {
-      clearAccessToken();
-      window.dispatchEvent(new CustomEvent("auth:unauthorized"));
-      throw new Error("Session expired. Please log in again.");
-    }
-
+    // A network failure here propagates: the session may still be valid.
+    const refreshed = await refreshAccessToken(timeoutMs);
+    if (!refreshed) throw endSession();
     return apiFetch(endpoint, { ...requestOptions, timeoutMs });
   }
 
-  const data = await response.json().catch(() => ({}));
+  const data = await readJsonBody(response);
 
   if (!response.ok) {
-    const error = new Error(data.message || "API request failed");
-    error.status = response.status;
-    error.data = data;
-    throw error;
+    throw new ApiError(data.message || "API request failed", response.status, data);
   }
 
   return data;

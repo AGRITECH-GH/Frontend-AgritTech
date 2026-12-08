@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate, NavLink, Link } from "react-router-dom";
 import { Search, User, Menu, X, ChevronDown, LogOut } from "lucide-react";
 import logo from "@/assets/logo.svg";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
+import { toNavbarUser } from "@/lib/navbarUser";
 import NotificationCenter from "@/components/ui/NotificationCenter";
 import { logger } from "@/lib/logger";
 
@@ -18,17 +19,19 @@ const defaultNavLinks = [
  * DashboardNavbar – top navigation for authenticated/dashboard views.
  * Extends the landing Navbar's visual style while providing search,
  * app-level links and user controls relevant to logged-in farmers.
+ * Shows the signed-in user from useAuth. A link stays highlighted on its
+ * section's sub-pages, e.g. Inventory on /farmer/inventory/add-product.
  *
- * @param {{ user: { name: string, avatarUrl: string | null } }} props
+ * @param {{ navLinks?: { label: string, to: string }[], showSearch?: boolean, searchPlaceholder?: string }} props
  */
 const DashboardNavbar = ({
-  user,
   navLinks = defaultNavLinks,
   showSearch = true,
   searchPlaceholder = "Search for crops, livestock, or farm supplies...",
 }) => {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { user: authUser, logout } = useAuth();
+  const user = toNavbarUser(authUser);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -137,7 +140,6 @@ const DashboardNavbar = ({
             <NavLink
               key={to}
               to={to}
-              end
               className={({ isActive }) =>
                 `text-sm font-medium transition-colors hover:text-primary ${isActive
                   ? "border-b-2 border-primary pb-0.5 text-primary"

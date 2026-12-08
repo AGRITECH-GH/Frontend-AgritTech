@@ -1,152 +1,48 @@
 import { useCallback, useEffect, useState } from "react";
 import { ordersService } from "@/lib";
-import { getPrimaryListingImageUrl } from "@/lib/listingImages";
+import { normalizeOrder } from "@/lib/orderUtils";
+import { ORDERS_PAGE_SIZE } from "@/lib/orderList";
 
-const getEntityName = (entity, fallback = "") => {
-  if (!entity) return fallback;
-  if (typeof entity === "string") return entity;
-  return (
-    entity.fullName ||
-    entity.name ||
-    entity.businessName ||
-    entity.title ||
-    entity.email ||
-    fallback
-  );
-};
+const LOAD_FAILED = "We couldn't load your orders. Check your connection and try again.";
 
-const getOrderItems = (order) => {
-  const candidates = [
-    order?.items,
-    order?.orderItems,
-    order?.lineItems,
-    order?.products,
-  ];
-  const list = candidates.find(Array.isArray) || [];
-
-  return list.map((item) => {
-    const listing = item?.listing || item?.product || item?.productId || {};
-    const unitPrice = Number(
-      item?.unitPriceAtOrder ??
-      item?.unitPrice ??
-        item?.price ??
-        listing?.pricePerUnit ??
-        listing?.price ??
-        0,
-    );
-    const quantity = Number(item?.quantityOrdered ?? item?.quantity ?? item?.qty ?? 1);
-    const image =
-      getPrimaryListingImageUrl(listing) ||
-      getPrimaryListingImageUrl({ images: item?.images || [] }) ||
-      "";
-
-    return {
-      id: String(item?._id || item?.id || listing?._id || listing?.id || ""),
-      name:
-        item?.productName ||
-        listing?.title ||
-        listing?.name ||
-        item?.name ||
-        "Product",
-      quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
-      unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
-      totalPrice:
-        Number(item?.totalPrice ?? item?.subtotal ?? unitPrice * quantity) || 0,
-      image,
-    };
-  });
-};
-
-const normalizeOrder = (order) => {
-  const items = getOrderItems(order);
-
-  return {
-    raw: order,
-    id: String(order?._id || order?.id || order?.orderId || ""),
-    status: String(
-      order?.status || order?.orderStatus || "PENDING",
-    ).toUpperCase(),
-    createdAt:
-      order?.createdAt ||
-      order?.created_at ||
-      order?.updatedAt ||
-      order?.updated_at ||
-      null,
-    total:
-      Number(
-        order?.totalPrice ??
-          order?.totalAmount ??
-          order?.total ??
-          order?.amount,
-      ) || items.reduce((sum, item) => sum + item.totalPrice, 0),
-    paymentMethod:
-      order?.paymentMethod ||
-      order?.payment?.method ||
-      order?.paymentType ||
-      "",
-    paymentStatus:
-      order?.paymentStatus ||
-      order?.payment?.status ||
-      order?.payment?.state ||
-      "",
-    deliveryAddress:
-      order?.deliveryAddress ||
-      order?.shippingAddress ||
-      order?.address ||
-      order?.delivery?.address ||
-      "",
-    notes: order?.notes || order?.customerNotes || order?.deliveryNotes || "",
-    buyerName:
-      getEntityName(order?.buyer) ||
-      getEntityName(order?.customer) ||
-      order?.buyerName ||
-      order?.customerName ||
-      "",
-    sellerName:
-      getEntityName(order?.seller) ||
-      getEntityName(order?.farmer) ||
-      getEntityName(order?.agent) ||
-      order?.sellerName ||
-      order?.farmerName ||
-      order?.agentName ||
-      getEntityName(order?.items?.[0]?.listing?.seller) ||
-      "",
-    items,
-  };
-};
-
-export const useOrders = (params = {}) => {
+/**
+ * One page of the user's orders, optionally narrowed to a status. The
+ * server filters and pages, so every order can be reached.
+ */
+export const useOrders = ({ status = "", page = 1, enabled = true } = {}) => {
   const [orders, setOrders] = useState([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    totalPages: 1,
-    total: 0,
-  });
-  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState("");
 
-  const fetchOrders = useCallback(async (overrideParams = {}) => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await ordersService.getMyOrders({
-        ...params,
-        ...overrideParams,
-      });
-      const list = response?.orders ?? response?.data?.orders ?? [];
-      const pg = response?.pagination ?? response?.data?.pagination ?? {};
-      setOrders(Array.isArray(list) ? list.map(normalizeOrder) : []);
-      setPagination({
-        page: Number(pg.page) || 1,
-        totalPages: Number(pg.totalPages) || 1,
-        total: Number(pg.total) || list.length,
-      });
-    } catch (err) {
-      setError(err?.message || "Failed to load orders");
-    } finally {
-      setLoading(false);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A quiet reload keeps the list on screen (after a status change).
+  const fetchOrders = useCallback(
+    async ({ quiet = false } = {}) => {
+      if (!quiet) setLoading(true);
+      setError("");
+      try {
+        const response = await ordersService.getMyOrders({
+          page,
+          limit: ORDERS_PAGE_SIZE,
+          ...(status ? { status } : {}),
+        });
+        const list = response?.orders ?? response?.data?.orders ?? [];
+        const pg = response?.pagination ?? response?.data?.pagination ?? {};
+        setOrders(Array.isArray(list) ? list.map(normalizeOrder) : []);
+        setPagination({
+          page: Number(pg.page) || page,
+          totalPages: Math.max(1, Number(pg.totalPages) || 1),
+          total: Number(pg.total) || (Array.isArray(list) ? list.length : 0),
+        });
+      } catch {
+        if (!quiet) setOrders([]);
+        setError(LOAD_FAILED);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [page, status],
+  );
 
   const placeOrder = useCallback(async (orderData) => {
     const response = await ordersService.placeOrder(orderData);
@@ -154,9 +50,9 @@ export const useOrders = (params = {}) => {
   }, []);
 
   const updateStatus = useCallback(
-    async (id, status) => {
-      const response = await ordersService.updateOrderStatus(id, { status });
-      await fetchOrders();
+    async (id, nextStatus, { reload = true } = {}) => {
+      const response = await ordersService.updateOrderStatus(id, { status: nextStatus });
+      if (reload) await fetchOrders({ quiet: true });
       return response;
     },
     [fetchOrders],
@@ -171,8 +67,8 @@ export const useOrders = (params = {}) => {
   }, []);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    if (enabled) fetchOrders();
+  }, [enabled, fetchOrders]);
 
   return {
     orders,

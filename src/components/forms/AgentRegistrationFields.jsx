@@ -1,11 +1,8 @@
 import { motion } from "framer-motion";
 import { transition } from "@/motionConfig";
 
-export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regions }) => {
-  const handleChange = (field) => (e) => {
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-  };
+export const AgentRegistrationFields = ({ form, errors, onFieldChange, regions }) => {
+  const handleChange = (field) => (e) => onFieldChange(field, e.target.value);
 
   return (
     <motion.div
@@ -16,10 +13,11 @@ export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regi
       transition={transition}
     >
       <motion.div className="mb-4 mt-4">
-        <label className="block text-sm text-gray-700 mb-1.5">
+        <label htmlFor="agent-region" className="block text-sm text-gray-700 mb-1.5">
           Assigned Region
         </label>
         <select
+          id="agent-region"
           value={form.assignedRegion}
           onChange={handleChange("assignedRegion")}
           className={[
@@ -37,18 +35,19 @@ export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regi
           ))}
         </select>
         {errors.assignedRegion && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.assignedRegion}
           </p>
         )}
       </motion.div>
 
       <motion.div className="mb-4">
-        <label className="block text-sm text-gray-700 mb-1.5">
+        <label htmlFor="agent-commission" className="block text-sm text-gray-700 mb-1.5">
           Commission Rate (%)
         </label>
         <div className="relative">
           <input
+            id="agent-commission"
             type="number"
             min="0"
             max="100"
@@ -68,17 +67,18 @@ export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regi
           </span>
         </div>
         {errors.commissionRate && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.commissionRate}
           </p>
         )}
       </motion.div>
 
       <motion.div className="mb-2">
-        <label className="block text-sm text-gray-700 mb-1.5">
+        <label htmlFor="agent-bio" className="block text-sm text-gray-700 mb-1.5">
           Agent Bio
         </label>
         <textarea
+          id="agent-bio"
           value={form.bio}
           onChange={handleChange("bio")}
           placeholder="Experienced field agent"
@@ -91,7 +91,7 @@ export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regi
           ].join(" ")}
         />
         {errors.bio && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.bio}
           </p>
         )}

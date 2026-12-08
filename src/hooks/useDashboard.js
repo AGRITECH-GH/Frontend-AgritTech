@@ -1,7 +1,6 @@
 import { useContext, useState, useEffect } from "react";
-import { AuthContext } from "@/context/AuthContext";
+import { AuthContext } from "@/context/useAuth";
 import { listingsService, ordersService, barterService } from "@/lib";
-import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { logger } from "@/lib/logger";
 import {
   toArray,
@@ -12,106 +11,27 @@ import {
 } from "@/lib/dashboardUtils";
 
 
-const IS_TEST = import.meta.env.MODE === "test";
-
-const TEST_USER = { id: "test-farmer-1", name: "Farmer Joe", avatarUrl: null };
-
-const TEST_PRODUCTS = [
-  {
-    id: 1,
-    name: "Wheat Grain",
-    stock: "120 KG",
-    price: "₵120.00",
-    trend: "Stable",
-    trendDir: "stable",
-    imageUrl: null,
-  },
-  {
-    id: 2,
-    name: "Yellow Corn",
-    stock: "90 KG",
-    price: "₵98.00",
-    trend: "Medium",
-    trendDir: "down",
-    imageUrl: null,
-  },
-  {
-    id: 3,
-    name: "Soy Beans",
-    stock: "70 KG",
-    price: "₵110.00",
-    trend: "Low",
-    trendDir: "down",
-    imageUrl: null,
-  },
-];
-
-const TEST_BARTER_OFFERS = [
-  {
-    id: 1,
-    category: "Barter",
-    status: "pending",
-    description: "Trade maize for wheat",
-    message: "Interested in exchange",
-    offeredDescription: "Maize sack",
-    offeredQuantity: 3,
-    requesterName: "Kojo",
-    targetOwnerName: "Farmer Joe",
-    offeredListing: null,
-    targetListing: null,
-    timeAgo: "Today",
-  },
-  {
-    id: 2,
-    category: "Barter",
-    status: "pending",
-    description: "Trade cassava for corn",
-    message: "Please review",
-    offeredDescription: "Cassava batch",
-    offeredQuantity: 2,
-    requesterName: "Ama",
-    targetOwnerName: "Farmer Joe",
-    offeredListing: null,
-    targetListing: null,
-    timeAgo: "Today",
-  },
-];
-
 export function useDashboard() {
   const auth = useContext(AuthContext);
   const user = auth?.user || null;
 
-  const effectiveUser = user || (IS_TEST ? TEST_USER : null);
-  const currentUserId = getIdentifier(effectiveUser);
-  const [loading, setLoading] = useState(!IS_TEST);
+  const currentUserId = getIdentifier(user);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [listings, setListings] = useState(() => (IS_TEST ? TEST_PRODUCTS : []));
+  const [listings, setListings] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [barterOffers, setBarterOffers] = useState(() =>
-    IS_TEST ? TEST_BARTER_OFFERS : [],
-  );
+  const [barterOffers, setBarterOffers] = useState([]);
   const [activity, setActivity] = useState([]);
   const [processingOfferId, setProcessingOfferId] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
 
-  // Mock weather (replace with real API if available)
-  const [weather] = useState({
-    temp: 28,
-    condition: "Sunny",
-  });
-
   useEffect(() => {
-    if (IS_TEST) {
-      return;
-    }
-
     const fetchDashboardData = async () => {
-      if (!effectiveUser) return;
+      if (!user) return;
 
       setLoading(true);
       setError(null);
       try {
-        // Fetch listings
         const listingsRes = await listingsService.getListings({
           limit: 100,
           ownerId: currentUserId,
@@ -123,13 +43,11 @@ export function useDashboard() {
           .map(normalizeListingForDashboard);
         setListings(scopedListings);
 
-        // Fetch orders
         const ordersRes = await ordersService.getMyOrders({
           limit: 10,
         });
         setOrders(toArray(ordersRes?.orders));
 
-        // Fetch barter requests
         const barterRes = await barterService.getBarterRequests({
           status: "PENDING",
         });
@@ -177,7 +95,6 @@ export function useDashboard() {
           }));
         setBarterOffers(scopedBarterOffers);
 
-        // Build activity list
         const recentActivity = [];
         const recentOrders = toArray(ordersRes?.orders);
         if (recentOrders.length > 0) {
@@ -201,7 +118,7 @@ export function useDashboard() {
     };
 
     fetchDashboardData();
-  }, [effectiveUser, currentUserId]);
+  }, [user, currentUserId]);
 
   const stats = [
     {
@@ -227,17 +144,6 @@ export function useDashboard() {
   const reviewOffer = async (id) => {
     if (!id) return { success: false, error: "Invalid barter request." };
 
-    if (IS_TEST) {
-      const exists = barterOffers.some((offer) => offer.id === id);
-      if (!exists) return { success: false, error: "Offer not found." };
-
-      setBarterOffers((prev) => prev.filter((offer) => offer.id !== id));
-      setActionNotice({
-        type: "success",
-        message: "Barter request accepted successfully.",
-      });
-      return { success: true };
-    }
 
     setActionNotice(null);
     setProcessingOfferId(id);
@@ -268,17 +174,6 @@ export function useDashboard() {
   const declineOffer = async (id) => {
     if (!id) return { success: false, error: "Invalid barter request." };
 
-    if (IS_TEST) {
-      const exists = barterOffers.some((offer) => offer.id === id);
-      if (!exists) return { success: false, error: "Offer not found." };
-
-      setBarterOffers((prev) => prev.filter((offer) => offer.id !== id));
-      setActionNotice({
-        type: "success",
-        message: "Barter request rejected successfully.",
-      });
-      return { success: true };
-    }
 
     setActionNotice(null);
     setProcessingOfferId(id);
@@ -309,8 +204,7 @@ export function useDashboard() {
   const clearActionNotice = () => setActionNotice(null);
 
   return {
-    user: effectiveUser || { name: "User", avatarUrl: null },
-    weather,
+    user: user || { name: "User", avatarUrl: null },
     stats,
     products: listings,
     barterOffers,

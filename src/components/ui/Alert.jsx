@@ -1,4 +1,3 @@
-import React from 'react';
 import { CheckCircle2, AlertCircle, Info, XCircle } from 'lucide-react';
 
 export const Alert = ({ type = 'info', children, className = '' }) => {

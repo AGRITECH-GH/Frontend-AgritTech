@@ -1,7 +1,8 @@
 import { motion } from "framer-motion";
 import { transition } from "@/motionConfig";
+import { DOCUMENT_ACCEPT } from "@/lib/signUpForm";
 
-export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, regions }) => {
+export const FarmerRegistrationFields = ({ form, errors, onFieldChange, regions }) => {
   return (
     <motion.div
       key="farmerFields"
@@ -15,12 +16,7 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
         <select
           id="farmer-region"
           value={form.assignedRegion}
-          onChange={(e) => {
-            setForm((prev) => ({ ...prev, assignedRegion: e.target.value }));
-            if (errors.assignedRegion) {
-              setErrors((prev) => ({ ...prev, assignedRegion: undefined }));
-            }
-          }}
+          onChange={(e) => onFieldChange("assignedRegion", e.target.value)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.assignedRegion
@@ -36,9 +32,13 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
           ))}
         </select>
         {errors.assignedRegion && (
-          <p className="text-xs text-red-500 mt-1">{errors.assignedRegion}</p>
+          <p role="alert" className="text-xs text-red-500 mt-1">{errors.assignedRegion}</p>
         )}
       </motion.div>
+
+      <p className="text-xs text-gray-500 mb-3">
+        Upload each document as a JPG, PNG, WEBP or PDF, up to 10 MB.
+      </p>
 
       <motion.div className="mb-4">
         <label htmlFor="farmer-national-id" className="block text-sm text-gray-700 mb-1.5">
@@ -47,19 +47,8 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
         <input
           id="farmer-national-id"
           type="file"
-          accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              nationalIdImage: e.target.files?.[0] || null,
-            }));
-            if (errors.nationalIdImage) {
-              setErrors((prev) => ({
-                ...prev,
-                nationalIdImage: undefined,
-              }));
-            }
-          }}
+          accept={DOCUMENT_ACCEPT}
+          onChange={(e) => onFieldChange("nationalIdImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.nationalIdImage
@@ -67,13 +56,13 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
               : "border-gray-200 focus:border-green-400",
           ].join(" ")}
         />
-        {form.nationalIdImage && (
+        {form.nationalIdImage && !errors.nationalIdImage && (
           <p className="text-xs text-green-600 mt-1">
             ✓ {form.nationalIdImage.name}
           </p>
         )}
         {errors.nationalIdImage && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.nationalIdImage}
           </p>
         )}
@@ -86,19 +75,8 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
         <input
           id="farmer-farm-registration"
           type="file"
-          accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              farmRegistrationImage: e.target.files?.[0] || null,
-            }));
-            if (errors.farmRegistrationImage) {
-              setErrors((prev) => ({
-                ...prev,
-                farmRegistrationImage: undefined,
-              }));
-            }
-          }}
+          accept={DOCUMENT_ACCEPT}
+          onChange={(e) => onFieldChange("farmRegistrationImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.farmRegistrationImage
@@ -106,13 +84,13 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
               : "border-gray-200 focus:border-green-400",
           ].join(" ")}
         />
-        {form.farmRegistrationImage && (
+        {form.farmRegistrationImage && !errors.farmRegistrationImage && (
           <p className="text-xs text-green-600 mt-1">
             ✓ {form.farmRegistrationImage.name}
           </p>
         )}
         {errors.farmRegistrationImage && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.farmRegistrationImage}
           </p>
         )}
@@ -125,19 +103,8 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
         <input
           id="farmer-business-cert"
           type="file"
-          accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              businessCertificateImage: e.target.files?.[0] || null,
-            }));
-            if (errors.businessCertificateImage) {
-              setErrors((prev) => ({
-                ...prev,
-                businessCertificateImage: undefined,
-              }));
-            }
-          }}
+          accept={DOCUMENT_ACCEPT}
+          onChange={(e) => onFieldChange("businessCertificateImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.businessCertificateImage
@@ -145,13 +112,13 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
               : "border-gray-200 focus:border-green-400",
           ].join(" ")}
         />
-        {form.businessCertificateImage && (
+        {form.businessCertificateImage && !errors.businessCertificateImage && (
           <p className="text-xs text-green-600 mt-1">
             ✓ {form.businessCertificateImage.name}
           </p>
         )}
         {errors.businessCertificateImage && (
-          <p className="text-xs text-red-500 mt-1">
+          <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.businessCertificateImage}
           </p>
         )}

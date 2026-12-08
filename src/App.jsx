@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { AuthProvider } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import Loader from "@/components/ui/loader";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -18,7 +19,11 @@ const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const VerifyEmailChange = lazy(() => import("@/pages/VerifyEmailChange"));
 const GoogleAuthSuccess = lazy(() => import("@/pages/GoogleAuthSuccess"));
 const CompleteRoleSetup = lazy(() => import("@/pages/CompleteRoleSetup"));
+import HomeRedirect from "@/components/HomeRedirect";
 const NotFound = lazy(() => import("@/pages/NotFound"));
+const Features = lazy(() => import("@/pages/Features"));
+const Pricing = lazy(() => import("@/pages/Pricing"));
+const Support = lazy(() => import("@/pages/Support"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const AgentDashboard = lazy(() => import("@/pages/AgentDashboard"));
 const AgentFarmers = lazy(() => import("@/pages/AgentFarmers"));
@@ -54,7 +59,7 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Marketplace | FarmBridge Ghana"
-        description="Browse fresh produce, pantry goods, dairy, and livestock from verified sellers across Ghana."
+        description="Browse fresh produce, pantry goods, dairy, and livestock from farmers and sellers across Ghana."
         canonicalPath="/marketplace"
       />
     );
@@ -64,7 +69,7 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Marketplace | FarmBridge Ghana"
-        description="Browse fresh produce, pantry goods, dairy, and livestock from verified sellers across Ghana."
+        description="Browse fresh produce, pantry goods, dairy, and livestock from farmers and sellers across Ghana."
         canonicalPath="/"
       />
     );
@@ -94,10 +99,28 @@ function AppSeo() {
     return (
       <SeoMeta
         title="Create Account | FarmBridge Ghana"
-        description="Create a FarmBridge account to buy, sell, and connect with verified agents and farmers."
+        description="Create a FarmBridge account to buy, sell, and connect with farmers and field agents."
         canonicalPath="/signup"
       />
     );
+  }
+
+  const publicPageMeta = {
+    "/features": {
+      title: "Features | FarmBridge Ghana",
+      description: "What buyers, farmers and field agents can do on FarmBridge.",
+    },
+    "/pricing": {
+      title: "Pricing | FarmBridge Ghana",
+      description: "FarmBridge is free to join. No fee to list produce, and no service fee on orders.",
+    },
+    "/support": {
+      title: "Support | FarmBridge Ghana",
+      description: "Answers to common questions and how to contact the FarmBridge team.",
+    },
+  }[pathname];
+  if (publicPageMeta) {
+    return <SeoMeta {...publicPageMeta} canonicalPath={pathname} />;
   }
 
   if (pathname === "/cart") {
@@ -159,7 +182,7 @@ function AppRoutes() {
           <ErrorBoundary>
             <Routes>
           {/* Public routes */}
-            <Route path="/" element={<Navigate to="/marketplace" replace />} />
+            <Route path="/" element={<HomeRedirect />} />
           <Route
             path="/signup"
             element={
@@ -192,14 +215,25 @@ function AppRoutes() {
               </RouteBoundary>
             }
           />
-          <Route
-            path="/verify"
-            element={
-              <RouteBoundary>
-                <VerifyEmail />
-              </RouteBoundary>
-            }
-          />
+          {/* Sign-up and the verification email both link to /verify-email; /verify is the older path. */}
+          {["/verify-email", "/verify"].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <RouteBoundary>
+                  <VerifyEmail />
+                </RouteBoundary>
+              }
+            />
+          ))}
+          {[
+            ["/features", <Features key="features" />],
+            ["/pricing", <Pricing key="pricing" />],
+            ["/support", <Support key="support" />],
+          ].map(([path, page]) => (
+            <Route key={path} path={path} element={<RouteBoundary>{page}</RouteBoundary>} />
+          ))}
           <Route
             path="/verify-email-change"
             element={

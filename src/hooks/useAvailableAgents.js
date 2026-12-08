@@ -101,10 +101,6 @@ export function useAvailableAgents({
   }, [enabled, selectedRegion, page, limit]);
 
   useEffect(() => {
-    if (import.meta.env.MODE === "test") {
-      return;
-    }
-
     loadAgents();
   }, [loadAgents]);
 

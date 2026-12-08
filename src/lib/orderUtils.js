@@ -41,13 +41,6 @@ export const STATUS_META = {
 
 export const LIFECYCLE = ["PENDING", "CONFIRMED", "DISPATCHED", "DELIVERED"];
 
-export const ALLOWED_TRANSITIONS = {
-  FARMER: ["CONFIRMED", "DISPATCHED", "DELIVERED", "CANCELLED"],
-  AGENT: ["CONFIRMED", "DISPATCHED", "DELIVERED", "CANCELLED"],
-  BUYER: ["CANCELLED"], // only while PENDING
-  ADMIN: ["CONFIRMED", "DISPATCHED", "DELIVERED", "CANCELLED"],
-};
-
 export const getStatusMeta = (status) =>
   STATUS_META[status] || {
     label: status,
@@ -119,6 +112,9 @@ export const getOrderItems = (order) => {
         listing?.name ||
         item?.name ||
         "Product",
+      unit: listing?.unit || item?.unit || "",
+      sellerId: String(listing?.seller?.id || listing?.sellerId || item?.sellerId || ""),
+      sellerName: getEntityName(listing?.seller) || item?.sellerName || "",
       quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
       unitPrice: Number.isFinite(unitPrice) ? unitPrice : 0,
       totalPrice:

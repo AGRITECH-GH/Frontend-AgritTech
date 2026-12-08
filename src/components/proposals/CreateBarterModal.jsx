@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { barterService, listingsService } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import { validateImageFiles } from "@/lib/utils";
 import Skeleton from "@/components/ui/skeleton";
 import { logger } from "@/lib/logger";
@@ -35,7 +35,7 @@ const getListingId = (listing) => listing?.id || listing?._id || null;
 const getListingTitle = (listing) =>
   listing?.title || listing?.name || listing?.productName || "Untitled Listing";
 
-const CreateBarterModal = ({ isOpen, onClose, onCreated }) => {
+const CreateBarterModal = ({ isOpen, onClose, onCreated, initialTargetListing = null }) => {
   const { user } = useAuth();
   const [formStep, setFormStep] = useState(1); // 1: Select listing, 2: Enter barter details
   const [targetListings, setTargetListings] = useState([]);
@@ -139,6 +139,15 @@ const CreateBarterModal = ({ isOpen, onClose, onCreated }) => {
     }
   }, [isOpen]);
 
+  // Opened for a specific listing: skip choosing one and go to the offer details.
+  const initialTargetId = getListingId(initialTargetListing);
+  useEffect(() => {
+    if (!isOpen || !initialTargetId) return;
+    setSelectedListing(initialTargetListing);
+    setFormData((prev) => ({ ...prev, targetListingId: initialTargetId }));
+    setFormStep(2);
+  }, [isOpen, initialTargetId, initialTargetListing]);
+
   useEffect(() => {
     const urls = imageFiles.map((file) => URL.createObjectURL(file));
     setImagePreviewUrls(urls);
@@ -227,13 +236,21 @@ const CreateBarterModal = ({ isOpen, onClose, onCreated }) => {
         created?.data?.barter?.id ||
         null;
 
+      // The proposal exists from here on: a photo failure mustn't invite a
+      // second try that would send it twice.
+      let photosFailed = false;
       if (barterId && imageFiles.length > 0) {
-        await barterService.uploadBarterImages(barterId, imageFiles);
+        try {
+          await barterService.uploadBarterImages(barterId, imageFiles);
+        } catch (uploadError) {
+          logger.error("Barter photos failed to upload:", uploadError);
+          photosFailed = true;
+        }
       }
 
       resetModalState();
-      await onCreated?.();
       onClose();
+      await onCreated?.({ photosFailed });
     } catch (err) {
       setSubmitError(
         err.message || "Failed to create barter request. Please try again.",

@@ -6,25 +6,14 @@ import {
   removeGuestCartItem,
   clearGuestCart,
 } from "@/lib";
-import { useAuth } from "@/context/AuthContext";
-
-const getItemPrice = (item) => {
-  const listing = item?.listing || item || {};
-  const raw = Number(listing?.pricePerUnit ?? listing?.price ?? item?.price ?? 0);
-  return Number.isFinite(raw) ? raw : 0;
-};
+import { useAuth } from "@/context/useAuth";
+import { calculateSubtotal } from "@/lib/cartPricing";
 
 const buildGuestValidation = (items = []) => {
-  const subtotal = items.reduce((sum, item) => {
-    return sum + getItemPrice(item) * Number(item?.quantity || 1);
-  }, 0);
-
-  const total = subtotal + subtotal * 0.05;
-
   return {
     valid: true,
     issues: [],
-    total,
+    total: calculateSubtotal(items),
   };
 };
 

@@ -1,18 +1,18 @@
-// src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import {
-  authService,
-  api,
-  cartService,
-  getGuestCart,
-  clearGuestCart,
-} from "@/lib";
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
+import { AuthContext } from "@/context/useAuth";
+import { authService, cartService, getGuestCart, clearGuestCart } from "@/lib";
+import { ApiError } from "@/lib/api";
+import { logger } from "@/lib/logger";
 import {
   setAccessToken,
   clearAccessToken,
 } from "@/lib/tokenStore";
 
-export const AuthContext = createContext(null);
 
 // ---------------------------------------------------------------------------
 // Session hint
@@ -64,7 +64,7 @@ const mergeGuestCartIntoAccount = async (role) => {
 
   const failed = results.filter((r) => r.status === "rejected").length;
   if (failed > 0) {
-    console.warn(
+    logger.warn(
       `Guest cart merge: ${failed} of ${guestItems.length} items could not be added.`
     );
   }
@@ -102,12 +102,17 @@ export const AuthProvider = ({ children }) => {
         // Step 2: fetch the full user profile so every field is available
         const { user: freshUser } = await authService.getMe();
         setUser(normalizeUser(freshUser));
-      } catch {
-        // Cookie is missing or expired — clear the hint so we don't retry
-        // on the next page load.
+      } catch (error) {
         clearAccessToken();
-        clearSession();
         setUser(null);
+        if (error instanceof ApiError) {
+          // The server rejected the cookie: forget the session so the
+          // next page load doesn't retry.
+          clearSession();
+        } else {
+          // Network or other failure: the session may still be valid.
+          logger.error("Could not restore session:", error);
+        }
       } finally {
         setLoading(false);
       }
@@ -206,12 +211,4 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
 };

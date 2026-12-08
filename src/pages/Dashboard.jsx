@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useDashboard } from "@/hooks/useDashboard";
 import DashboardNavbar from "@/components/dashboard/DashboardNavbar";
 import StatCard from "@/components/dashboard/StatCard";
-import WeatherWidget from "@/components/dashboard/WeatherWidget";
 import QuickActions from "@/components/dashboard/QuickActions";
 import ActiveProductsTable from "@/components/dashboard/ActiveProductsTable";
 import BarterOffersPanel from "@/components/dashboard/BarterOffersPanel";
@@ -20,7 +19,6 @@ const Dashboard = () => {
   const {
     user,
     loading,
-    weather,
     stats,
     products,
     barterOffers,
@@ -112,16 +110,12 @@ const Dashboard = () => {
     return () => clearTimeout(timeoutId);
   }, [actionNotice, clearActionNotice]);
 
-  const displayName = user?.name || user?.fullName || "Farmer Joe";
-  const navbarUser = {
-    name: displayName,
-    avatarUrl: user?.profilePhotoUrl || user?.avatarUrl || null,
-  };
+  const displayName = user?.name || user?.fullName || "Farmer";
 
   if (loading) {
     return (
       <div className="min-h-screen bg-surface">
-        <DashboardNavbar user={navbarUser} />
+        <DashboardNavbar />
         <DashboardSkeleton />
         <Footer />
       </div>
@@ -131,7 +125,7 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen bg-surface">
       {/* Navigation */}
-      <DashboardNavbar user={navbarUser} />
+      <DashboardNavbar />
 
       <main className="container py-6 lg:py-8">
         {/* ── Welcome Row ── */}
@@ -144,7 +138,6 @@ const Dashboard = () => {
               Here&apos;s what is happening on your farm today.
             </p>
           </div>
-          <WeatherWidget temp={weather.temp} condition={weather.condition} />
         </div>
 
         {/* ── Stats Row ── */}

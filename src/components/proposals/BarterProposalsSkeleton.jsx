@@ -52,7 +52,7 @@ export default function BarterProposalsSkeleton() {
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          {Array.from({ length: 3 }).map((_, index) => (
+          {Array.from({ length: 4 }).map((_, index) => (
             <Skeleton key={index} className="h-8 w-28 rounded-full" />
           ))}
         </div>
@@ -60,42 +60,9 @@ export default function BarterProposalsSkeleton() {
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="flex flex-col gap-5">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <ProposalCardSkeleton key={index} />
-          ))}
-        </div>
-        <div className="flex flex-col gap-5">
-          {Array.from({ length: 2 }).map((_, index) => (
-            <ProposalCardSkeleton key={index} />
-          ))}
-          <div className="rounded-2xl border-2 border-dashed border-primary/30 bg-green-50/50 p-8 text-center">
-            <Skeleton className="mx-auto mb-4 h-14 w-14 rounded-full" />
-            <Skeleton className="mx-auto h-5 w-32 rounded-full" />
-            <Skeleton className="mx-auto mt-3 h-4 w-40 rounded-full" />
-            <Skeleton className="mx-auto mt-5 h-10 w-28 rounded-xl" />
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-[#0f2d1a] px-6 py-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-3">
-            <Skeleton tone="dark" className="h-6 w-40 rounded-full" />
-            <Skeleton
-              tone="dark"
-              className="h-4 w-[82%] max-w-64 rounded-full"
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="space-y-2 text-center">
-                <Skeleton tone="dark" className="h-8 w-16 rounded-xl" />
-                <Skeleton tone="dark" className="h-3 w-20 rounded-full" />
-              </div>
-            ))}
-          </div>
-        </div>
+        {Array.from({ length: 4 }).map((_, index) => (
+          <ProposalCardSkeleton key={index} />
+        ))}
       </div>
     </>
   );

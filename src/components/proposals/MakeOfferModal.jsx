@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X, CheckCircle2, Loader2 } from "lucide-react";
 import * as negotiationsService from "@/lib/negotiationsService";
-import { useToast } from "@/context/ToastContext";
+import { useToast } from "@/context/useToast";
 
 const formatCurrency = (value) => {
   const amount = Number(value);

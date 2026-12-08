@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, UserPlus } from "lucide-react";
 import { useAgentDashboard } from "@/hooks/useAgentDashboard";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/useAuth";
 import AgentLayout from "@/components/agent/AgentLayout";
 import StatCard from "@/components/dashboard/StatCard";
-import CommissionTransparency from "@/components/agent/CommissionTransparency";
-import RegionalHubActivity from "@/components/agent/RegionalHubActivity";
 import FarmersTable from "@/components/agent/FarmersTable";
 import RegisterFarmerModal from "@/components/agent/RegisterFarmerModal";
 import Skeleton from "@/components/ui/skeleton";
@@ -19,10 +17,7 @@ const AgentDashboard = () => {
   const [successMessage, setSuccessMessage] = useState("");
 
   const {
-    agent,
     stats,
-    commissionTiers,
-    hubActivity,
     farmers,
     searchQuery,
     setSearchQuery,
@@ -39,19 +34,15 @@ const AgentDashboard = () => {
       authUser?.fullName ||
       authUser?.name ||
       authUser?.username ||
-      agent?.name ||
       "Agent",
     role:
       authUser?.role ||
       authUser?.userType ||
-      authUser?.accountType ||
-      agent?.role,
+      authUser?.accountType,
     avatarUrl:
       authUser?.profilePhotoUrl ||
       authUser?.avatarUrl ||
       authUser?.profileImage ||
-      agent?.profilePhotoUrl ||
-      agent?.avatarUrl ||
       null,
   };
 
@@ -120,7 +111,7 @@ const AgentDashboard = () => {
 
         {farmersLoadError && (
           <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
-            {farmersLoadError}. Showing cached farmers data for now.
+            {farmersLoadError}
           </div>
         )}
 
@@ -141,17 +132,6 @@ const AgentDashboard = () => {
               }
             />
           ))}
-        </div>
-
-        {/* ── Commission + Regional hub ── */}
-        <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_300px]">
-          <CommissionTransparency tiers={commissionTiers} />
-          <RegionalHubActivity
-            message={hubActivity.message}
-            mapCenter={hubActivity.mapCenter}
-            mapZoom={hubActivity.mapZoom}
-            onViewTrends={() => navigate("/agent/insights")}
-          />
         </div>
 
         {/* ── Farmers table ── */}
