@@ -334,6 +334,12 @@ says how, so the workaround can be removed once the backend is fixed.
   stock is set aside, and other pending proposals for the same listing stay
   open, so a farmer can accept more than they have. Decide whether accepting
   should reserve the quantity and close or warn the other proposals.
+- **Who sets an agent's commission.** Agents choose their own rate, from 0
+  to 100, at sign-up (`register`), at role setup (`completeRoleSetup`) and on
+  their agent profile (`agentController`), and farmers see it when they pick
+  an agent. Nothing lets an admin set or approve it. Decide whether admins
+  should set commission; then those endpoints should stop accepting it from
+  agents, and the role setup page and sign-up can drop the field.
 - **Reviewing listings before they go live.** Nothing reviews a listing before
   it is published. The marketplace no longer calls listings "verified". If they
   should be reviewed, that needs a review state and an admin queue.
