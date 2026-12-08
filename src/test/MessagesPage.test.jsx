@@ -3,7 +3,7 @@
  * faked; a probe shows where the page sends the user. The clock is fixed at
  * noon on 8 December 2026 (timers still run normally).
  */
-import { render, screen, within, waitFor } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import * as chatService from "@/lib/chatService";
