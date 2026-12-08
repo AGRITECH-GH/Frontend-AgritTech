@@ -14,4 +14,4 @@ export const extractCategories = (response) => {
   return candidates.find(Array.isArray) || [];
 };
 
-export const getCategoryId = (category) => String(category?.id || category?._id || "");
+export const getCategoryId = (category) => String(category?.id || category?._id || "").trim();
