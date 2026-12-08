@@ -231,3 +231,13 @@ describe("choosing what to barter for and making the offer", () => {
     expect(await screen.findByRole("heading", { name: "Create Barter Request" })).toBeInTheDocument();
   });
 });
+
+test("keeps the search when going back from the offer", async () => {
+  listingsService.getListings.mockResolvedValue({ listings: [{ id: "l1", title: "Fresh Tomatoes", owner: { id: "f1" } }] });
+  const user = userEvent.setup();
+  render(<CreateBarterModal isOpen onClose={() => {}} />);
+  await user.type(await screen.findByLabelText("Search for an item to barter for"), "tom");
+  await user.click(await screen.findByRole("button", { name: /Fresh Tomatoes/ }));
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(screen.getByLabelText("Search for an item to barter for")).toHaveValue("tom");
+});

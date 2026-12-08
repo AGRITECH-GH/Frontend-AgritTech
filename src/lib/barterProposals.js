@@ -47,9 +47,10 @@ const describeRequestedItem = (targetListing) => ({
   imageUrl: getPrimaryListingImageUrl(targetListing) || null,
 });
 
-const normalizeId = (value) => (value === undefined || value === null ? null : String(value));
+export const normalizeId = (value) => (value === undefined || value === null ? null : String(value));
 
-const getListingOwnerId = (listing) => {
+/** Whose listing this is, as a string id, whichever field the server used. */
+export const getListingOwnerId = (listing) => {
   if (!listing) return null;
   return normalizeId(
     getIdentifier(listing.owner) ||
