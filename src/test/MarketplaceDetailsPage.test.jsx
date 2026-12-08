@@ -51,10 +51,15 @@ const toast = { success: vi.fn(), error: vi.fn() };
 
 const LocationProbe = () => {
     const location = useLocation();
-    return <p data-testid="location">{location.pathname + location.search}</p>;
+    return (
+        <>
+            <p data-testid="location">{location.pathname + location.search}</p>
+            <p data-testid="state">{location.state?.barterTargetListing?.id || ""}</p>
+        </>
+    );
 };
 
-const renderDetails = async ({ listing = LISTING, similar = SIMILAR, user = null } = {}) => {
+const renderDetails = async ({ listing = LISTING, similar = SIMILAR, user = null, expectHeading = true } = {}) => {
     useAuth.mockReturnValue({ user });
     listingsService.getListingById.mockResolvedValue({ listing });
     listingsService.getListings.mockResolvedValue({ listings: similar });
@@ -66,11 +71,11 @@ const renderDetails = async ({ listing = LISTING, similar = SIMILAR, user = null
             </Routes>
         </MemoryRouter>,
     );
-    await screen.findByRole("heading", { level: 1 });
+    if (expectHeading) await screen.findByRole("heading", { level: 1 });
 };
 
 const buyer = { id: "b1", role: "BUYER" };
-const quantityBox = () => screen.getByRole("spinbutton");
+const quantityBox = () => screen.getByLabelText("Quantity");
 const sectionFor = (heading) => screen.getByRole("heading", { name: heading }).parentElement;
 
 beforeEach(() => {
@@ -96,6 +101,31 @@ describe("Marketplace details: listing", () => {
         expect(screen.getByText("Ripe Roma tomatoes from Techiman.")).toBeInTheDocument();
     });
 
+    test("the breadcrumb links to the marketplace filtered by category", async () => {
+        await renderDetails();
+        const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+
+        expect(within(crumbs).getByRole("link", { name: "Marketplace" })).toHaveAttribute("href", "/marketplace");
+        expect(within(crumbs).getByRole("link", { name: "Vegetables" })).toHaveAttribute(
+            "href",
+            "/marketplace?category=c-veg",
+        );
+    });
+
+    test("makes no escrow claim", async () => {
+        await renderDetails();
+
+        expect(screen.queryByText(/escrow/i)).not.toBeInTheDocument();
+    });
+
+    test("similar products without a photo get a placeholder, not a broken image", async () => {
+        await renderDetails();
+        const similar = sectionFor("Similar Commodities");
+
+        const okra = await within(similar).findByRole("link", { name: /Okra/ });
+        expect(within(okra).queryByRole("img")).not.toBeInTheDocument();
+    });
+
     test("lists the specifications it has", async () => {
         await renderDetails();
         const specs = sectionFor("Product Specifications");
@@ -104,6 +134,7 @@ describe("Marketplace details: listing", () => {
         expect(within(specs).getByText("Min Order").nextElementSibling).toHaveTextContent("5 KG");
         expect(within(specs).getByText("Category").nextElementSibling).toHaveTextContent("Vegetables");
         expect(within(specs).getByText("Harvest Date")).toBeInTheDocument();
+        expect(within(specs).getByText("Location").nextElementSibling).toHaveTextContent("Techiman");
     });
 
     test("shows similar products from the same category, without this one", async () => {
@@ -160,11 +191,12 @@ describe("Marketplace details: buying", () => {
         cartService.addItemToCart.mockResolvedValue({});
         await renderDetails({ user: buyer });
 
+        expect(quantityBox()).toHaveValue(5);
         await userEvent.click(screen.getByRole("button", { name: "Increase quantity" }));
         await userEvent.click(screen.getByRole("button", { name: "Increase quantity" }));
         await userEvent.click(screen.getByRole("button", { name: /Add to Cart/ }));
 
-        expect(cartService.addItemToCart).toHaveBeenCalledWith({ listingId: "l1", quantity: 3 });
+        expect(cartService.addItemToCart).toHaveBeenCalledWith({ listingId: "l1", quantity: 7 });
         expect(toast.success).toHaveBeenCalledWith("Added to cart!", expect.anything());
     });
 
@@ -173,16 +205,55 @@ describe("Marketplace details: buying", () => {
 
         await userEvent.click(screen.getByRole("button", { name: /Add to Cart/ }));
 
-        expect(addGuestCartItem).toHaveBeenCalledWith("l1", 1, expect.objectContaining({ id: "l1" }));
+        expect(addGuestCartItem).toHaveBeenCalledWith("l1", 5, expect.objectContaining({ id: "l1" }));
         expect(cartService.addItemToCart).not.toHaveBeenCalled();
     });
 
-    test("quantity never goes below 1 with the minus button", async () => {
+    test("quantity starts at, and never steps below, the minimum order", async () => {
         await renderDetails();
 
-        await userEvent.click(screen.getByRole("button", { name: "Decrease quantity" }));
+        expect(quantityBox()).toHaveValue(5);
+        expect(screen.getByRole("button", { name: "Decrease quantity" })).toBeDisabled();
+        expect(screen.getByText("Order between 5 and 120 KG.")).toBeInTheDocument();
+        expect(screen.getByText("Min. order 5 KG")).toBeInTheDocument();
+    });
+
+    test("a listing with no minimum order starts at 1", async () => {
+        await renderDetails({ listing: { ...LISTING, minimumOrderQty: null } });
 
         expect(quantityBox()).toHaveValue(1);
+    });
+
+    test("quantity never steps above the stock", async () => {
+        await renderDetails({ listing: { ...LISTING, quantityAvailable: "6" } });
+
+        await userEvent.click(screen.getByRole("button", { name: "Increase quantity" }));
+
+        expect(quantityBox()).toHaveValue(6);
+        expect(screen.getByRole("button", { name: "Increase quantity" })).toBeDisabled();
+    });
+
+    test("rejects typed quantities below the minimum order or above the stock", async () => {
+        await renderDetails({ user: buyer });
+
+        await userEvent.clear(quantityBox());
+        await userEvent.type(quantityBox(), "2");
+        await userEvent.click(screen.getByRole("button", { name: /Add to Cart/ }));
+        expect(screen.getByText("The minimum order is 5 KG.")).toBeInTheDocument();
+
+        await userEvent.clear(quantityBox());
+        await userEvent.type(quantityBox(), "500");
+        await userEvent.click(screen.getByRole("button", { name: /Add to Cart/ }));
+        expect(screen.getByText("Only 120 KG available.")).toBeInTheDocument();
+
+        expect(cartService.addItemToCart).not.toHaveBeenCalled();
+    });
+
+    test("an out-of-stock listing can't be added to the cart", async () => {
+        await renderDetails({ listing: { ...LISTING, quantityAvailable: "0" } });
+
+        expect(screen.getByRole("button", { name: /Out of Stock/ })).toBeDisabled();
+        expect(screen.queryByLabelText("Quantity")).not.toBeInTheDocument();
     });
 
     test("rejects a quantity of zero", async () => {
@@ -215,10 +286,35 @@ describe("Marketplace details: buying", () => {
         expect(screen.getByRole("dialog", { name: "Make an Offer" })).toBeInTheDocument();
     });
 
-    test("the seller is not offered to make an offer on their own listing", async () => {
+    test("a guest who wants to make an offer is sent to sign in", async () => {
+        await renderDetails();
+
+        await userEvent.click(screen.getByRole("button", { name: /Make an Offer/ }));
+
+        expect(screen.getByTestId("location")).toHaveTextContent("/login");
+    });
+
+    test("the seller sees their own listing without buying controls", async () => {
         await renderDetails({ user: { id: "s1", role: "FARMER" } });
 
-        expect(screen.queryByRole("button", { name: /Make an Offer/ })).not.toBeInTheDocument();
+        expect(screen.getByText("This is your listing")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Manage in inventory" })).toHaveAttribute("href", "/farmer/inventory");
+        for (const name of [/Make an Offer/, /Add to Cart/, /Propose Barter/, /Contact Seller/]) {
+            expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+        }
+    });
+
+    test("an unpublished listing is unavailable to others", async () => {
+        await renderDetails({ user: buyer, listing: { ...LISTING, status: "PAUSED" }, expectHeading: false });
+
+        expect(await screen.findByText("This listing isn't available right now.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Add to Cart/ })).not.toBeInTheDocument();
+    });
+
+    test("the seller can still see their unpublished listing", async () => {
+        await renderDetails({ user: { id: "s1", role: "FARMER" }, listing: { ...LISTING, status: "PAUSED" } });
+
+        expect(screen.getByText("It isn't published, so only you can see this page.")).toBeInTheDocument();
     });
 
     test("a fixed-price listing has no offer button", async () => {
@@ -256,11 +352,31 @@ describe("Marketplace details: seller contact", () => {
         expect(await screen.findByText("Could not open conversation. Please try again.")).toBeInTheDocument();
     });
 
-    test("propose barter goes to the proposals page", async () => {
+    test("a farmer's barter proposal starts from this listing", async () => {
         await renderDetails({ user: { id: "f2", role: "FARMER" } });
 
         await userEvent.click(screen.getByRole("button", { name: /Propose Barter Exchange/ }));
 
         expect(screen.getByTestId("location")).toHaveTextContent("/farmer/proposals");
+        expect(screen.getByTestId("state")).toHaveTextContent("l1");
+    });
+
+    test("buyers are not offered a barter; guests are asked to sign in", async () => {
+        await renderDetails({ user: buyer });
+        expect(screen.queryByRole("button", { name: /Propose Barter/ })).not.toBeInTheDocument();
+    });
+
+    test("a guest who wants to barter is sent to sign in", async () => {
+        await renderDetails();
+
+        await userEvent.click(screen.getByRole("button", { name: /Propose Barter Exchange/ }));
+
+        expect(screen.getByTestId("location")).toHaveTextContent("/login");
+    });
+
+    test("the seller's email is not shown", async () => {
+        await renderDetails();
+
+        expect(screen.queryByText("kwame@example.test")).not.toBeInTheDocument();
     });
 });

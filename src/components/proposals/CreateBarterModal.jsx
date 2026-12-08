@@ -35,7 +35,7 @@ const getListingId = (listing) => listing?.id || listing?._id || null;
 const getListingTitle = (listing) =>
   listing?.title || listing?.name || listing?.productName || "Untitled Listing";
 
-const CreateBarterModal = ({ isOpen, onClose, onCreated }) => {
+const CreateBarterModal = ({ isOpen, onClose, onCreated, initialTargetListing = null }) => {
   const { user } = useAuth();
   const [formStep, setFormStep] = useState(1); // 1: Select listing, 2: Enter barter details
   const [targetListings, setTargetListings] = useState([]);
@@ -138,6 +138,15 @@ const CreateBarterModal = ({ isOpen, onClose, onCreated }) => {
       resetModalState();
     }
   }, [isOpen]);
+
+  // Opened for a specific listing: skip choosing one and go to the offer details.
+  const initialTargetId = getListingId(initialTargetListing);
+  useEffect(() => {
+    if (!isOpen || !initialTargetId) return;
+    setSelectedListing(initialTargetListing);
+    setFormData((prev) => ({ ...prev, targetListingId: initialTargetId }));
+    setFormStep(2);
+  }, [isOpen, initialTargetId, initialTargetListing]);
 
   useEffect(() => {
     const urls = imageFiles.map((file) => URL.createObjectURL(file));

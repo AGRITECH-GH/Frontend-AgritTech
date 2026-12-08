@@ -67,6 +67,43 @@ export const getAvailableStock = (listing) => listing?.quantityAvailable ?? list
 export const getMinimumOrder = (listing) =>
   listing?.minimumOrderQty ?? listing?.minOrder ?? listing?.min_order;
 
+/** A listing someone other than its seller may buy: published (or of unknown status). */
+export const isListingPublished = (listing) =>
+  !listing?.status || String(listing.status).toUpperCase() === "ACTIVE";
+
+export const isInStock = (listing) => Number(getAvailableStock(listing)) > 0;
+
+/**
+ * The quantities a buyer may order: at least the minimum order (or 1),
+ * at most the stock. `max` is Infinity when stock is unknown.
+ */
+export const getQuantityLimits = (listing) => {
+  const minimumOrder = Number(getMinimumOrder(listing));
+  const stock = Number(getAvailableStock(listing));
+  return {
+    min: Number.isFinite(minimumOrder) && minimumOrder > 0 ? minimumOrder : 1,
+    max: Number.isFinite(stock) && stock > 0 ? stock : Infinity,
+  };
+};
+
+/** Why this quantity can't be ordered, or "" when it can. */
+export const describeQuantityProblem = (quantity, { min, max }, unit) => {
+  const amount = parseFloat(quantity);
+  const unitLabel = unit ? ` ${unit}` : "";
+  if (!Number.isFinite(amount) || amount <= 0) return "Please enter a valid quantity greater than 0.";
+  if (amount < min) return `The minimum order is ${min}${unitLabel}.`;
+  if (amount > max) return `Only ${max}${unitLabel} available.`;
+  return "";
+};
+
+/** Marketplace link filtered to this listing's category, when it has one. */
+export const getCategoryBrowsePath = (listing) => {
+  const categoryId = getListingCategoryId(listing);
+  return categoryId
+    ? `/marketplace?category=${encodeURIComponent(categoryId)}`
+    : "/marketplace";
+};
+
 const hasMeaningfulValue = (value) => {
   if (value === null || value === undefined) return false;
   if (typeof value === "string") return value.trim().length > 0;
@@ -96,7 +133,7 @@ export const getListingSpecifications = (listing) => {
       : null,
     hasMeaningfulValue(category) ? { label: "Category", value: category } : null,
     hasMeaningfulValue(getListingLocation(listing))
-      ? { label: "Storage Location", value: getListingLocation(listing) }
+      ? { label: "Location", value: getListingLocation(listing) }
       : null,
     hasMeaningfulValue(listedAt)
       ? { label: "Listed Date", value: formatListingDate(listedAt) }
@@ -135,7 +172,9 @@ export const toProductJsonLd = ({ listing, id, origin }) => {
             "@type": "Offer",
             priceCurrency: "GHS",
             price,
-            availability: "https://schema.org/InStock",
+            availability: isInStock(listing)
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
           },
         }
       : {}),

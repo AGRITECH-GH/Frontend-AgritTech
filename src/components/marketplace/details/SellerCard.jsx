@@ -16,8 +16,12 @@ const SellerAvatar = ({ seller }) =>
     </div>
   );
 
-/** Who is selling, with contact and profile links. */
-const SellerCard = ({ listing, isContacting, onContact }) => {
+/**
+ * Who is selling, with contact and profile links. The seller's email is not
+ * shown: buyers reach sellers through messages. Sellers viewing their own
+ * listing get no Contact button.
+ */
+const SellerCard = ({ listing, isContacting, onContact, isOwner }) => {
   const seller = listing?.seller;
 
   return (
@@ -32,11 +36,6 @@ const SellerCard = ({ listing, isContacting, onContact }) => {
           <p className="truncate text-base font-semibold text-foreground">
             {seller?.fullName || "Seller"}
           </p>
-          {seller?.email && (
-            <p className="truncate text-xs text-muted">
-              {seller.email}
-            </p>
-          )}
           {(listing?.location || listing?.region) && (
             <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
               <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -47,6 +46,7 @@ const SellerCard = ({ listing, isContacting, onContact }) => {
       </div>
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        {!isOwner && (
         <button
           type="button"
           onClick={onContact}
@@ -60,6 +60,7 @@ const SellerCard = ({ listing, isContacting, onContact }) => {
           )}
           Contact Seller
         </button>
+        )}
         {seller?.id && (
           <Link
             to={`/profile/${seller.id}`}

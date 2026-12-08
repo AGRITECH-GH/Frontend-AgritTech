@@ -1,6 +1,10 @@
 import {
   extractListing,
+  describeQuantityProblem,
   formatListingPrice,
+  getCategoryBrowsePath,
+  getQuantityLimits,
+  isListingPublished,
   getListingCategoryId,
   getListingCategoryName,
   getListingSpecifications,
@@ -39,6 +43,27 @@ describe("listingDetails", () => {
     expect(pickSimilarListings({}, "b")).toEqual([]);
   });
 
+  test("works out the quantities a buyer may order", () => {
+    expect(getQuantityLimits({ minimumOrderQty: "5", quantityAvailable: "120" })).toEqual({ min: 5, max: 120 });
+    expect(getQuantityLimits({})).toEqual({ min: 1, max: Infinity });
+    const limits = { min: 5, max: 120 };
+    expect(describeQuantityProblem("2", limits, "KG")).toBe("The minimum order is 5 KG.");
+    expect(describeQuantityProblem("121", limits, "KG")).toBe("Only 120 KG available.");
+    expect(describeQuantityProblem("", limits, "KG")).toBe("Please enter a valid quantity greater than 0.");
+    expect(describeQuantityProblem("5", limits, "KG")).toBe("");
+  });
+
+  test("knows which listings are published", () => {
+    expect(isListingPublished({ status: "ACTIVE" })).toBe(true);
+    expect(isListingPublished({})).toBe(true);
+    expect(isListingPublished({ status: "PAUSED" })).toBe(false);
+  });
+
+  test("links to the marketplace filtered by category id", () => {
+    expect(getCategoryBrowsePath({ category: { id: "c 1", name: "Veg" } })).toBe("/marketplace?category=c%201");
+    expect(getCategoryBrowsePath({})).toBe("/marketplace");
+  });
+
   test("describes the product for search engines", () => {
     const jsonLd = toProductJsonLd({
       listing: { title: "Maize", pricePerUnit: "3", category: { name: "Grains" } },
@@ -49,7 +74,7 @@ describe("listingDetails", () => {
       name: "Maize",
       category: "Grains",
       url: "https://farmbridge.test/marketplace/m1",
-      offers: { price: 3, priceCurrency: "GHS" },
+      offers: { price: 3, priceCurrency: "GHS", availability: "https://schema.org/OutOfStock" },
     });
   });
 });

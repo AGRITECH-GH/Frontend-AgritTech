@@ -4,28 +4,36 @@ import { addGuestCartItem, cartService } from "@/lib";
 import * as chatService from "@/lib/chatService";
 import { useToast } from "@/context/useToast";
 import { logger } from "@/lib/logger";
+import { describeQuantityProblem, getQuantityLimits } from "@/lib/listingDetails";
 
 /**
- * Quantity, add-to-cart (guest or signed in) and contacting the seller for
- * one listing, with the error message the page shows under the buttons.
+ * Quantity (kept between the minimum order and the stock), add-to-cart
+ * (guest or signed in) and contacting the seller for one listing, with the
+ * error message the page shows under the buttons.
  */
 export const useListingPurchase = ({ id, listing, user, navigate }) => {
   const toast = useToast();
-  const [quantity, setQuantity] = useState(1);
+  // null until the buyer picks one: the listing's minimum order is the start.
+  const [chosenQuantity, setChosenQuantity] = useState(null);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isContacting, setIsContacting] = useState(false);
   const [message, setMessage] = useState(null);
 
-  const increase = () => setQuantity(Number(quantity) + 1);
-  const decrease = () => setQuantity(Math.max(1, Number(quantity) - 1));
+  const limits = getQuantityLimits(listing);
+  const quantity = chosenQuantity ?? limits.min;
+  const current = Number(quantity) || limits.min;
+
+  const increase = () => setChosenQuantity(Math.min(limits.max, current + 1));
+  const decrease = () => setChosenQuantity(Math.max(limits.min, current - 1));
 
   const addToCart = async () => {
     if (!id) return;
-    const qty = parseFloat(quantity);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      setMessage({ type: "error", text: "Please enter a valid quantity greater than 0." });
+    const problem = describeQuantityProblem(quantity, limits, listing?.unit);
+    if (problem) {
+      setMessage({ type: "error", text: problem });
       return;
     }
+    const qty = parseFloat(quantity);
     setIsAddingToCart(true);
     setMessage(null);
     try {
@@ -69,7 +77,8 @@ export const useListingPurchase = ({ id, listing, user, navigate }) => {
 
   return {
     quantity,
-    setQuantity,
+    limits,
+    setQuantity: setChosenQuantity,
     increase,
     decrease,
     isAddingToCart,

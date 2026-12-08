@@ -12,7 +12,7 @@ import ListingPriceBox from "@/components/marketplace/details/ListingPriceBox";
 import QuantityPicker from "@/components/marketplace/details/QuantityPicker";
 import PurchaseActions from "@/components/marketplace/details/PurchaseActions";
 import ListingMessage from "@/components/marketplace/details/ListingMessage";
-import TrustBadges from "@/components/marketplace/details/TrustBadges";
+import OwnListingNotice from "@/components/marketplace/details/OwnListingNotice";
 import SellerCard from "@/components/marketplace/details/SellerCard";
 import SpecificationsCard from "@/components/marketplace/details/SpecificationsCard";
 import DetailsCard from "@/components/marketplace/details/DetailsCard";
@@ -21,8 +21,11 @@ import ListingUnavailable from "@/components/marketplace/details/ListingUnavaila
 import { useAuth } from "@/context/useAuth";
 import { useListingDetails } from "@/hooks/useListingDetails";
 import { useListingPurchase } from "@/hooks/useListingPurchase";
+import { hasRole } from "@/lib/userProfile";
 import {
   getListingDescription,
+  isInStock,
+  isListingPublished,
   getListingPrice,
   getListingSpecifications,
   getListingTitle,
@@ -46,7 +49,16 @@ const MarketplaceDetails = () => {
     [listing, id],
   );
 
-  const canMakeOffer = Boolean(listing?.negotiable) && listing?.seller?.id !== user?.id;
+  const isOwner = Boolean(user?.id) && listing?.seller?.id === user.id;
+  const isPublished = isListingPublished(listing);
+  // Only farmers use the barter page; guests are asked to sign in first.
+  const canProposeBarter = !user || hasRole(user, "FARMER");
+
+  const requireSignIn = (action) => () => (user ? action() : navigate("/login"));
+  const proposeBarter = requireSignIn(() =>
+    navigate("/farmer/proposals", { state: { barterTargetListing: listing } }),
+  );
+  const makeOffer = requireSignIn(() => setOfferModalOpen(true));
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f6f1]">
@@ -62,6 +74,8 @@ const MarketplaceDetails = () => {
           <MarketplaceDetailsSkeleton />
         ) : error || !listing ? (
           <ListingUnavailable error={error} />
+        ) : !isPublished && !isOwner ? (
+          <ListingUnavailable message="This listing isn't available right now." />
         ) : (
           <div className="max-w-6xl mx-auto">
             <ListingBreadcrumb listing={listing} />
@@ -72,21 +86,32 @@ const MarketplaceDetails = () => {
               <div className="space-y-6">
                 <ListingHeading listing={listing} />
                 <ListingPriceBox listing={listing} />
-                <QuantityPicker
-                  quantity={purchase.quantity}
-                  onChange={purchase.setQuantity}
-                  onIncrease={purchase.increase}
-                  onDecrease={purchase.decrease}
-                />
-                <PurchaseActions
-                  isAddingToCart={purchase.isAddingToCart}
-                  onAddToCart={purchase.addToCart}
-                  onProposeBarter={() => navigate("/farmer/proposals")}
-                  canMakeOffer={canMakeOffer}
-                  onMakeOffer={() => setOfferModalOpen(true)}
-                />
-                <ListingMessage message={purchase.message} />
-                <TrustBadges />
+                {isOwner ? (
+                  <OwnListingNotice isPublished={isPublished} />
+                ) : (
+                  <>
+                    {isInStock(listing) && (
+                      <QuantityPicker
+                        quantity={purchase.quantity}
+                        limits={purchase.limits}
+                        unit={listing.unit}
+                        onChange={purchase.setQuantity}
+                        onIncrease={purchase.increase}
+                        onDecrease={purchase.decrease}
+                      />
+                    )}
+                    <PurchaseActions
+                      inStock={isInStock(listing)}
+                      isAddingToCart={purchase.isAddingToCart}
+                      onAddToCart={purchase.addToCart}
+                      canProposeBarter={canProposeBarter}
+                      onProposeBarter={proposeBarter}
+                      canMakeOffer={Boolean(listing.negotiable)}
+                      onMakeOffer={makeOffer}
+                    />
+                    <ListingMessage message={purchase.message} />
+                  </>
+                )}
               </div>
             </div>
 
@@ -94,6 +119,7 @@ const MarketplaceDetails = () => {
               listing={listing}
               isContacting={purchase.isContacting}
               onContact={purchase.contactSeller}
+              isOwner={isOwner}
             />
 
             <SpecificationsCard specifications={specifications} />

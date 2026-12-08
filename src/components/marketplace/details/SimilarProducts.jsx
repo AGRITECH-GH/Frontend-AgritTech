@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Package } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { SIMILAR_SHOWN, formatListingPrice, getListingId } from "@/lib/listingDetails";
@@ -23,6 +24,7 @@ const SimilarSkeleton = () => (
 
 const SimilarCard = ({ product }) => {
   const title = product?.title || product?.name || "Product";
+  const imageUrl = getPrimaryListingImageUrl(product);
 
   return (
     <Link
@@ -30,13 +32,19 @@ const SimilarCard = ({ product }) => {
       className="group rounded-lg border border-border/40 overflow-hidden hover:shadow-md transition"
     >
       <div className="aspect-square bg-[#f0f2ec] overflow-hidden">
-        <img
-          src={getPrimaryListingImageUrl(product) || "/placeholder.png"}
-          alt={title}
-          width={200}
-          height={200}
-          className="w-full h-full object-cover group-hover:scale-105 transition"
-        />
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={title}
+            width={200}
+            height={200}
+            className="w-full h-full object-cover group-hover:scale-105 transition"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-muted" aria-hidden="true">
+            <Package className="h-10 w-10" />
+          </div>
+        )}
       </div>
       <div className="p-3">
         <p className="font-semibold text-sm text-foreground truncate">

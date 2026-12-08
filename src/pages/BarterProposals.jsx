@@ -44,7 +44,11 @@ const BarterProposals = () => {
     refreshBarterRequests,
     stats,
   } = useBarterProposals();
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  // Arriving from a listing's "Propose Barter Exchange" opens the form for it.
+  const [barterTarget, setBarterTarget] = useState(
+    () => location.state?.barterTargetListing ?? null,
+  );
+  const [showCreateModal, setShowCreateModal] = useState(() => Boolean(barterTarget));
   const [expiredHighlightId, setExpiredHighlightId] = useState(null);
   const [selectedTrade, setSelectedTrade] = useState(null);
   const [detailsError, setDetailsError] = useState("");
@@ -327,8 +331,12 @@ const BarterProposals = () => {
       {/* Create Barter Modal */}
       <CreateBarterModal
         isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
+        onClose={() => {
+          setShowCreateModal(false);
+          setBarterTarget(null);
+        }}
         onCreated={refreshBarterRequests}
+        initialTargetListing={barterTarget}
       />
 
       <TradeDetailsModal
