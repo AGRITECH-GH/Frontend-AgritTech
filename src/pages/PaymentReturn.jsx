@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, AlertCircle } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import { paymentsService } from "@/lib";
 import { isPaymentVerified } from "@/lib/orderList";
@@ -67,7 +67,7 @@ export default function PaymentReturn() {
 
   return (
     <div className="min-h-screen bg-[#f5f6f1] text-foreground">
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="mx-auto flex min-h-[70vh] w-full max-w-3xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
         <div className="w-full rounded-3xl border border-border/60 bg-white p-8 text-center shadow-sm">
           <div

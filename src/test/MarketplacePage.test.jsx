@@ -12,7 +12,7 @@ vi.mock("@/lib", () => ({
     listingsService: { getListings: vi.fn() },
     categoriesService: { getCategories: vi.fn() },
 }));
-vi.mock("@/components/Navbar", () => ({ default: () => <nav aria-label="site" /> }));
+vi.mock("@/components/marketplace/navbar/MarketplaceNavbar", () => ({ default: () => <nav aria-label="site" /> }));
 vi.mock("@/components/Footer", () => ({ default: () => <footer /> }));
 
 const LISTINGS = [

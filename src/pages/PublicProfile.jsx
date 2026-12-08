@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { MapPin, BadgeCheck, Star } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import { profileService, getPrimaryListingImageUrl } from "@/lib";
 
@@ -93,7 +93,7 @@ const PublicProfile = () => {
 
   return (
     <div className="min-h-screen bg-[#f5f6f1] text-foreground">
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="mx-auto w-full max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
         {loading ? (
           <div className="rounded-2xl border border-dashed border-border bg-white p-12 text-center text-muted">

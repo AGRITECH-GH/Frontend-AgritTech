@@ -12,7 +12,7 @@ import Cart from "@/pages/Cart";
 vi.mock("@/hooks/useCart", () => ({ useCart: vi.fn() }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/context/useToast", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
-vi.mock("@/components/Navbar", () => ({ default: () => null }));
+vi.mock("@/components/marketplace/navbar/MarketplaceNavbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
 
 const MAIZE = {

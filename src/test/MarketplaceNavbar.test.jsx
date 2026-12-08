@@ -1,5 +1,5 @@
 /**
- * The marketplace navbar (Navbar minimal): cart count, the account menu and
+ * The marketplace navbar (MarketplaceNavbar): cart count, the account menu and
  * signing in or out. Search has its own tests in NavbarSearch.test.jsx.
  */
 import { act, render, screen, waitFor } from "@testing-library/react";
@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { cartService, getGuestCartCount } from "@/lib";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/lib", () => ({ cartService: { getCart: vi.fn() }, getGuestCartCount: vi.fn() }));
@@ -24,7 +24,7 @@ const renderAt = (entry, user = null) => {
   useAuth.mockReturnValue({ user, logout });
   render(
     <MemoryRouter initialEntries={[entry]}>
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <Routes>
         <Route path="*" element={<Where />} />
       </Routes>

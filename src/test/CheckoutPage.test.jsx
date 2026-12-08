@@ -19,7 +19,7 @@ vi.mock("@/lib", async () => ({
     paymentsService: { initializePayment: vi.fn() },
     authService: { resendVerificationEmail: vi.fn() },
 }));
-vi.mock("@/components/Navbar", () => ({ default: () => null }));
+vi.mock("@/components/marketplace/navbar/MarketplaceNavbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
 
 const MAIZE = {

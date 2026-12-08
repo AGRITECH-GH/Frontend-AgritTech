@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Star, AlertCircle } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import Skeleton from "@/components/ui/skeleton";
 import { useAuth } from "@/context/useAuth";
@@ -100,7 +100,7 @@ export default function Reviews() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f6f1] text-foreground">
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
         <section className="mb-6 rounded-2xl border border-border/60 bg-white p-5 shadow-sm">
           <h1 className="text-2xl font-semibold">Reviews</h1>

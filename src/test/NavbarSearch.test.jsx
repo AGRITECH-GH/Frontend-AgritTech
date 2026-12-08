@@ -6,7 +6,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/lib", () => ({ cartService: { getCart: vi.fn() }, getGuestCartCount: () => 0 }));
@@ -27,7 +27,7 @@ const renderAt = (entry) => {
     useAuth.mockReturnValue({ user: null, logout: vi.fn() });
     render(
         <MemoryRouter initialEntries={[entry]}>
-            <Navbar minimal />
+            <MarketplaceNavbar />
             <Routes>
                 <Route path="/" element={<Navigate to="/marketplace" replace />} />
                 <Route path="*" element={<Probe />} />
