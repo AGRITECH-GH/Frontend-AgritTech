@@ -2,22 +2,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { transition } from "@/motionConfig";
 import { getStatusMeta, formatDate, formatCurrency } from "@/lib/orderUtils";
-import { formatOrderNumber, getAllowedTransitions } from "@/lib/orderList";
+import { formatOrderNumber } from "@/lib/orderList";
 import { useOrderPaymentStatus } from "@/hooks/useOrderPaymentStatus";
 import { useForcedOpen } from "@/hooks/useForcedOpen";
-import { useOrderStatusChange } from "@/hooks/useOrderStatusChange";
 import DeliveredOrderLinks from "./DeliveredOrderLinks";
 import OrderDetailsInfo from "./OrderDetailsInfo";
 import OrderItemsList from "./OrderItemsList";
 import OrderLifecycle from "./OrderLifecycle";
 import OrderStatusBadge from "./OrderStatusBadge";
-import StatusActions from "./StatusActions";
-import StatusChangeError from "./StatusChangeError";
+import OrderStatusControls from "./OrderStatusControls";
 
 /** One order as a card that opens to its progress, details, items and actions. */
 export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false }) {
   const [open, setOpen] = useForcedOpen(forceOpen);
-  const { updatingStatus, statusError, changeStatus } = useOrderStatusChange(order.id, onUpdateStatus);
 
   const meta = getStatusMeta(order.status);
   const StatusIcon = meta.icon;
@@ -25,6 +22,7 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
   const { paymentStatus, paymentLoading } = useOrderPaymentStatus(order.id, open && showPaymentStatus);
   const isBuyer = currentRole === "BUYER";
   const items = order.items ?? [];
+  const detailsId = `order-details-${order.id}`;
 
 
   return (
@@ -38,12 +36,14 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={detailsId}
         className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-[#f8faf4]"
       >
         <div
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${meta.bg}`}
         >
-          <StatusIcon className={`h-4 w-4 ${meta.color}`} />
+          <StatusIcon aria-hidden="true" className={`h-4 w-4 ${meta.color}`} />
         </div>
 
         <div className="min-w-0 flex-1">
@@ -51,6 +51,7 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
             Order #{formatOrderNumber(order.id)}
           </p>
           <p className="text-xs text-muted">{formatDate(order.createdAt)}</p>
+          <p className={`text-xs font-semibold sm:hidden ${meta.color}`}>{meta.label}</p>
         </div>
 
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
@@ -67,6 +68,7 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
         </div>
 
         <ChevronDown
+          aria-hidden="true"
           className={`ml-1 hidden h-4 w-4 shrink-0 text-muted transition-transform sm:block ${open ? "rotate-180" : ""}`}
         />
       </button>
@@ -75,6 +77,7 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
         {open && (
           <motion.div
             key="details"
+            id={detailsId}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -94,12 +97,12 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
 
               <OrderItemsList items={items} />
 
-              <StatusChangeError message={statusError} className="mb-3" />
-              <StatusActions
-                transitions={getAllowedTransitions(currentRole, order.status)}
-                updatingStatus={updatingStatus}
-                onChange={changeStatus}
-                className="flex flex-wrap gap-2"
+              <OrderStatusControls
+                order={order}
+                role={currentRole}
+                onUpdateStatus={onUpdateStatus}
+                errorClassName="mb-3"
+                actionsClassName="flex flex-wrap gap-2"
               />
 
               {isBuyer && order.status === "DELIVERED" && <DeliveredOrderLinks orderId={order.id} />}

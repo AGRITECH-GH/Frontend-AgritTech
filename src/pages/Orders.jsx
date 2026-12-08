@@ -10,7 +10,7 @@ export default function Orders() {
   const list = useOrdersPage(role);
   const payment = usePaymentVerification({ enabled: role === "BUYER", fetchOrders: list.fetchOrders });
 
-  if (role === "FARMER") return <FarmerOrdersView list={list} role={role} />;
+  if (role === "FARMER") return <FarmerOrdersView list={list} role={role} sellerId={user?.id} />;
 
   return (
     <BuyerOrdersView

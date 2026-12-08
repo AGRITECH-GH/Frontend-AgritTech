@@ -134,9 +134,50 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Frontend today:** the filter offers subcategories as their own options,
   and the category chips above the results offer the top-level categories.
 
+### 12. Sellers can move an order backwards or bring back a cancelled one
+
+- **Where:** `updateOrderStatus` in `src/controllers/orderController.js`
+- **Problem:** a seller may set any of CONFIRMED, DISPATCHED, DELIVERED or
+  CANCELLED whatever the current status. A delivered order can go back to
+  CONFIRMED, and a cancelled order can be revived. Cancelling puts the stock
+  back, and reviving doesn't take it out again, so stock is counted twice.
+- **Change:** only allow forward moves: PENDING → CONFIRMED or CANCELLED,
+  CONFIRMED → DISPATCHED or CANCELLED, DISPATCHED → DELIVERED. Refuse
+  anything else with 400, naming the moves allowed from the current status.
+- **Frontend today:** the orders page only offers forward moves.
+
+### 13. One order mixes several sellers, and any of them can change it all
+
+- **Where:** `placeOrder` and `updateOrderStatus` in
+  `src/controllers/orderController.js`
+- **Problem:** checkout makes a single order from the whole cart. When the
+  cart has items from several farmers:
+  - each farmer receives every item, the other farmers' included, and the
+    full total (`getMyOrders` includes all items);
+  - any one of them can confirm, dispatch or cancel the whole order, and a
+    cancel puts every farmer's stock back.
+- **Change:** split checkout into one order per seller (simplest), or give
+  each order item its own status that only its seller can change. Either
+  way, `getMyOrders` for a farmer should only return that farmer's items.
+  Payments (Paystack) then need to cover several orders, or a parent order.
+- **Frontend today:** a farmer sees only their own items and subtotal, with
+  a note that the order has other sellers and that changing its status
+  changes it for them too. Cancelling says it cancels the whole order.
+
+### 14. A payment checked a second time doesn't say it succeeded
+
+- **Where:** `verifyPayment` in `src/controllers/paymentController.js`
+- **Problem:** when the payment was already verified, the reply is
+  `{ message: "Payment already verified", payment }` with no `status`, while a
+  first check returns `status: "SUCCESS"`. Clients that look for the status
+  report a paid order as failed.
+- **Change:** add `status: "SUCCESS"` (or the payment's own status) to the
+  "already verified" reply.
+- **Frontend today:** treats "already verified" as paid.
+
 ## Missing features
 
-### 12. Sorting the listings
+### 15. Sorting the listings
 
 - **Where:** `getAllListings` in `src/controllers/listingController.js`
 - **Problem:** results are always ordered newest first (`createdAt desc`), so
@@ -147,7 +188,7 @@ says how, so the workaround can be removed once the backend is fixed.
   one page. Once the backend sorts, send `sort` (it is already in the
   marketplace's address) and drop that label.
 
-### 13. Ordering only the cart items the buyer ticked
+### 16. Ordering only the cart items the buyer ticked
 
 - **Where:** `validateCart` in `src/controllers/cartController.js` and
   `createOrder` in `src/controllers/orderController.js`
@@ -156,7 +197,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change:** accept an optional list of cart item ids in both. When it is
   present, validate and order only those items, and leave the rest in the cart.
 
-### 14. Commission and payouts for field agents
+### 17. Commission and payouts for field agents
 
 - **Where:** `src/routes/agentRoutes.js`
 - **Problem:** there is no endpoint for an agent's earned commission or payouts,
@@ -165,14 +206,14 @@ says how, so the workaround can be removed once the backend is fixed.
   commission and payout history. This first needs a decision on how commission
   is worked out from the orders of the farmers they manage.
 
-### 15. Inventory value over time
+### 18. Inventory value over time
 
 - **Problem:** the farmer's inventory value has no history, so the Inventory
   page can't show a trend (the "+2.5%" it used to show was made up).
 - **Change (optional):** store periodic snapshots of each farmer's inventory
   value, and expose them for the trend.
 
-### 16. Telling drafts apart from paused listings
+### 19. Telling drafts apart from paused listings
 
 - **Where:** the `ListingStatus` enum in `prisma/schema.prisma`
 - **Problem:** saving a draft and pausing a published listing both store

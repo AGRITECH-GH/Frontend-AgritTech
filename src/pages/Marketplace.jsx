@@ -10,7 +10,7 @@ import ResultsToolbar from "@/components/marketplace/browse/ResultsToolbar";
 import ListingCard from "@/components/marketplace/browse/ListingCard";
 import ListingsLoadError from "@/components/marketplace/browse/ListingsLoadError";
 import NoMatchingListings from "@/components/marketplace/browse/NoMatchingListings";
-import ResultsPagination from "@/components/marketplace/browse/ResultsPagination";
+import ResultsPagination from "@/components/ui/ResultsPagination";
 import { useCategories } from "@/hooks/useCategories";
 import { useMarketplaceListings } from "@/hooks/useMarketplaceListings";
 import { getListingId } from "@/lib/listingDetails";

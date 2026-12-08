@@ -1,46 +1,35 @@
 import { ChevronDown } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/orderUtils";
-import { formatOrderNumber, getAllowedTransitions } from "@/lib/orderList";
+import { formatOrderNumber, getSellerShare } from "@/lib/orderList";
 import { useForcedOpen } from "@/hooks/useForcedOpen";
-import { useOrderStatusChange } from "@/hooks/useOrderStatusChange";
-import ItemThumbnail from "./ItemThumbnail";
+import OrderDetailsInfo from "./OrderDetailsInfo";
+import OrderItemsList from "./OrderItemsList";
 import OrderStatusBadge from "./OrderStatusBadge";
-import StatusActions from "./StatusActions";
-import StatusChangeError from "./StatusChangeError";
+import OrderStatusControls from "./OrderStatusControls";
 
-const ItemLine = ({ item }) => (
-  <div className="flex items-center gap-3 rounded-lg border border-border/40 px-3 py-2">
-    <ItemThumbnail item={item} />
-    <div className="min-w-0 flex-1">
-      <p className="truncate text-sm font-medium text-foreground">
-        {item.name}
-      </p>
-      <p className="text-xs text-muted">
-        Quantity: {item.quantity} @ Unit Price:{" "}
-        {formatCurrency(item.unitPrice)} ={" "}
-        {formatCurrency(item.totalPrice)}
-      </p>
-    </div>
-  </div>
-);
-
-/** One order in the farmer's table, with its items and status buttons folding open below. */
+/**
+ * One order in the farmer's table. The farmer sees only their own items and
+ * subtotal; the delivery details and status buttons fold open below.
+ */
 export function FarmerOrderTableRow({
   order,
+  sellerId,
   onUpdateStatus,
   forceOpen = false,
   currentRole,
 }) {
   const [open, setOpen] = useForcedOpen(forceOpen);
-  const { updatingStatus, statusError, changeStatus } = useOrderStatusChange(order.id, onUpdateStatus);
-
+  const share = getSellerShare(order, sellerId);
+  const number = formatOrderNumber(order.id);
+  const detailsId = `farmer-order-${order.id}`;
+  const cashOnDelivery = String(order.paymentMethod || "").toUpperCase() === "CASH_ON_DELIVERY";
 
   return (
     <>
       <tr className="border-b border-border/50 align-top">
-        <td className="px-4 py-3 text-sm font-semibold text-foreground">
-          #{formatOrderNumber(order.id)}
-        </td>
+        <th scope="row" className="px-4 py-3 text-left text-sm font-semibold text-foreground">
+          #{number}
+        </th>
         <td className="px-4 py-3 text-sm text-foreground">
           {order.buyerName || "-"}
         </td>
@@ -48,10 +37,10 @@ export function FarmerOrderTableRow({
           {formatDate(order.createdAt)}
         </td>
         <td className="px-4 py-3 text-sm text-foreground">
-          {order.items.length}
+          {share.items.length}
         </td>
         <td className="px-4 py-3 text-sm font-semibold text-foreground">
-          {formatCurrency(order.total)}
+          {formatCurrency(share.subtotal)}
         </td>
         <td className="px-4 py-3">
           <OrderStatusBadge status={order.status} />
@@ -60,10 +49,14 @@ export function FarmerOrderTableRow({
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            aria-label={`${open ? "Hide" : "View"} order #${number}`}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface"
           >
-            {open ? "Hide" : "View"} items
+            {open ? "Hide" : "View"} order
             <ChevronDown
+              aria-hidden="true"
               className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
             />
           </button>
@@ -71,25 +64,38 @@ export function FarmerOrderTableRow({
       </tr>
 
       {open && (
-        <tr className="border-b border-border/50 bg-surface/40">
+        <tr id={detailsId} className="border-b border-border/50 bg-surface/40">
           <td colSpan={7} className="px-4 py-4">
-            <div className="rounded-xl border border-border/60 bg-white p-4">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">
-                Items in this order
-              </p>
+            {/* Below lg the table scrolls sideways; keep the details in view. */}
+            <div className="sticky left-4 w-[calc(100vw-5rem)] rounded-xl border border-border/60 bg-white p-4 lg:static lg:w-auto">
+              <OrderDetailsInfo order={order} isBuyer={false} />
 
-              <div className="space-y-2">
-                {order.items.map((item, idx) => (
-                  <ItemLine key={item.id || idx} item={item} />
-                ))}
-              </div>
+              {cashOnDelivery && order.status !== "CANCELLED" && (
+                <p className="mb-4 text-sm text-foreground">
+                  Collect {formatCurrency(share.subtotal)} in cash when you deliver
+                  {share.hasOtherSellers ? " your items" : ""}.
+                </p>
+              )}
 
-              <StatusChangeError message={statusError} className="mt-3" />
-              <StatusActions
-                transitions={getAllowedTransitions(currentRole, order.status)}
-                updatingStatus={updatingStatus}
-                onChange={changeStatus}
-                className="mt-3 flex flex-wrap gap-2"
+              <OrderItemsList
+                items={share.items}
+                heading={share.hasOtherSellers ? "Your items in this order" : "Items"}
+              />
+
+              {share.hasOtherSellers && (
+                <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                  This order also has items from other sellers, which aren&apos;t shown. Changing its status
+                  changes it for them too.
+                </p>
+              )}
+
+              <OrderStatusControls
+                order={order}
+                role={currentRole}
+                hasOtherSellers={share.hasOtherSellers}
+                onUpdateStatus={onUpdateStatus}
+                errorClassName="mb-3"
+                actionsClassName="flex flex-wrap gap-2"
               />
             </div>
           </td>

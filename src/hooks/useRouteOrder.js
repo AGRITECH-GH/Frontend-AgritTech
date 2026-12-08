@@ -1,35 +1,45 @@
-import { useEffect, useState } from "react";
-import { normalizeOrder } from "@/lib/orderUtils";
+import { useCallback, useEffect, useState } from "react";
 import { logger } from "@/lib/logger";
 
-/** The order named in the address (/orders/:id), loaded on its own. */
+/** Loads one order: the order, or whether the server can't find it (or won't show it). */
+const fetchOrder = async (id, getOrderById) => {
+  try {
+    const response = await getOrderById(id);
+    const order = response?.order?.id ? response.order : null;
+    return { id, order, missing: !order };
+  } catch (err) {
+    logger.warn("Could not load order details:", err);
+    return { id, order: null, missing: err?.status === 404 || err?.status === 403 };
+  }
+};
+
+/**
+ * The order named in the address (/orders/:id), loaded on its own so it
+ * shows even when it isn't on the first page of the list.
+ */
 export function useRouteOrder(routeOrderId, getOrderById) {
-  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [result, setResult] = useState({ id: "", order: null, missing: false });
 
   useEffect(() => {
-    if (!routeOrderId) return;
-
+    if (!routeOrderId) return undefined;
     let active = true;
-    const loadOrder = async () => {
-      try {
-        const response = await getOrderById(routeOrderId);
-        if (!active) return;
-        setSelectedOrder(
-          normalizeOrder(response?.order || response?.data?.order || {}),
-        );
-      } catch (err) {
-        // Fall back to the order from the list, if it is there.
-        logger.warn("Could not load order details:", err);
-        if (!active) return;
-        setSelectedOrder(null);
-      }
-    };
-
-    loadOrder();
+    fetchOrder(routeOrderId, getOrderById).then((next) => {
+      if (active) setResult(next);
+    });
     return () => {
       active = false;
     };
   }, [getOrderById, routeOrderId]);
 
-  return selectedOrder?.id === routeOrderId ? selectedOrder : null;
+  const reload = useCallback(async () => {
+    if (routeOrderId) setResult(await fetchOrder(routeOrderId, getOrderById));
+  }, [getOrderById, routeOrderId]);
+
+  const current = result.id === routeOrderId;
+  return {
+    order: current ? result.order : null,
+    loaded: current,
+    missing: current && result.missing,
+    reload,
+  };
 }

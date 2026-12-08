@@ -1,13 +1,14 @@
 import { formatCurrency } from "@/lib/orderUtils";
+import { describeItemQuantity } from "@/lib/orderList";
 import ItemThumbnail from "./ItemThumbnail";
 
 /** An open order's items, each with quantity, unit price and line total. */
-export default function OrderItemsList({ items }) {
+export default function OrderItemsList({ items, heading = "Items" }) {
   if (items.length === 0) return null;
   return (
     <div className="mb-4 space-y-2">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-        Items
+        {heading}
       </p>
       {items.map((item, idx) => (
         <div
@@ -19,10 +20,7 @@ export default function OrderItemsList({ items }) {
             <p className="truncate text-sm font-medium text-foreground">
               {item.name}
             </p>
-            <p className="text-xs text-muted">
-              Qty: {item.quantity} ×{" "}
-              {formatCurrency(item.unitPrice)}
-            </p>
+            <p className="text-xs text-muted">{describeItemQuantity(item)}</p>
           </div>
           <span className="text-sm font-semibold text-foreground">
             {formatCurrency(item.totalPrice)}

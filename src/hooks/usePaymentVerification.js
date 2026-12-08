@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { paymentsService } from "@/lib";
+import { isPaymentVerified } from "@/lib/orderList";
 
 const NO_NOTICE = { type: "", message: "" };
 
@@ -26,9 +27,12 @@ export function usePaymentVerification({ enabled, fetchOrders }) {
         const response = await paymentsService.verifyPayment(reference);
         if (!active) return;
 
+        const verified = isPaymentVerified(response);
         setNotice({
-          type: response?.status === "SUCCESS" ? "success" : "error",
-          message: response?.message || "Payment verification completed.",
+          type: verified ? "success" : "error",
+          message: verified
+            ? "Your payment went through."
+            : response?.message || "We couldn't confirm your payment.",
         });
         sessionStorage.removeItem("pendingPaymentReference");
         await fetchOrders();
@@ -39,10 +43,21 @@ export function usePaymentVerification({ enabled, fetchOrders }) {
           setSearchParams(searchParams, { replace: true });
         }
       } catch (err) {
+        // Once the server has answered, asking again won't change the
+        // answer; only a lost connection is worth retrying on a later visit.
+        if (err?.status) {
+          sessionStorage.removeItem("pendingPaymentReference");
+          if (urlReference) {
+            searchParams.delete("reference");
+            setSearchParams(searchParams, { replace: true });
+          }
+        }
         if (!active) return;
         setNotice({
           type: "error",
-          message: err?.message || "Failed to verify payment.",
+          message: err?.status
+            ? `${err.message || "Payment failed"}. If money left your account, contact support with your order number.`
+            : "We couldn't check your payment. Check your connection and reload the page.",
         });
       }
     };

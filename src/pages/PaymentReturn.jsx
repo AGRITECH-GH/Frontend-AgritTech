@@ -4,6 +4,7 @@ import { CheckCircle2, AlertCircle } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { paymentsService } from "@/lib";
+import { isPaymentVerified } from "@/lib/orderList";
 
 export default function PaymentReturn() {
   const navigate = useNavigate();
@@ -32,8 +33,7 @@ export default function PaymentReturn() {
         const response = await paymentsService.verifyPayment(reference);
         if (!active) return;
 
-        const verified =
-          String(response?.status || "").toUpperCase() === "SUCCESS";
+        const verified = isPaymentVerified(response);
         setStatus(verified ? "success" : "error");
         setMessage(
           response?.message ||

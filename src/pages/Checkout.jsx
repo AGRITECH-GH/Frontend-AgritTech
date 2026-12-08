@@ -28,7 +28,7 @@ export default function Checkout() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { cart } = useCart();
-  const { placeOrder } = useOrders();
+  const { placeOrder } = useOrders({ enabled: false });
 
   const [paymentMethod, setPaymentMethod] = useState("CASH_ON_DELIVERY");
   const [deliveryAddress, setDeliveryAddress] = useState("");
