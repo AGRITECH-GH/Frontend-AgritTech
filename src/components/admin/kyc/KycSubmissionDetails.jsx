@@ -36,7 +36,9 @@ const KycSubmissionDetails = ({ submission, children }) => {
           <Fact label="Phone">{submission.phoneNumber}</Fact>
           <Fact label="Region">{submission.region}</Fact>
           <Fact label="Submitted">{formatDateTime(submission.kycSubmittedAt)}</Fact>
-          <Fact label="Status">{submission.kycStatus}</Fact>
+          <Fact label="Last email">
+            {submission.kycEmailLastSentAt ? formatDateTime(submission.kycEmailLastSentAt) : "Not sent yet"}
+          </Fact>
         </div>
       </div>
 

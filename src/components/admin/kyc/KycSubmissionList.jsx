@@ -1,6 +1,7 @@
 import { CheckCircle2, Clock3 } from "lucide-react";
 import { KYC_QUEUES } from "@/lib/kycSubmissions";
 import KycSubmissionListItem from "./KycSubmissionListItem";
+import KycListPagination from "./KycListPagination";
 
 const ListSkeleton = () => (
   <div className="space-y-3 p-5">
@@ -28,7 +29,7 @@ const EmptyQueue = ({ title, description }) => (
 );
 
 /** The farmers in the chosen queue. */
-const KycSubmissionList = ({ queue, submissions, loading, selectedId, onSelect }) => {
+const KycSubmissionList = ({ queue, submissions, loading, selectedId, onSelect, pagination, page, onPageChange }) => {
   const details = KYC_QUEUES[queue];
 
   return (
@@ -58,6 +59,15 @@ const KycSubmissionList = ({ queue, submissions, loading, selectedId, onSelect }
           ))}
         </div>
       )}
+
+      {!loading ? (
+        <KycListPagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          onPageChange={onPageChange}
+        />
+      ) : null}
     </section>
   );
 };

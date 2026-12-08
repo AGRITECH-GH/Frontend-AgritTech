@@ -4,13 +4,13 @@ import { logger } from "@/lib/logger";
 import {
   getEmailDeliveryActionLabel,
   getEmailDeliveryState,
-  normalizeSubmission,
+  mergeSubmission,
 } from "@/lib/kycSubmissions";
 
 const DECISIONS = {
   approve: {
     status: "APPROVED",
-    emailAction: "approval",
+    emailAction: "APPROVE",
     call: (userId) => adminService.approveKYC(userId),
     delivered: "KYC approved and notification email delivered.",
     undelivered: "KYC approved, but the notification email could not be delivered.",
@@ -19,7 +19,7 @@ const DECISIONS = {
   },
   reject: {
     status: "REJECTED",
-    emailAction: "rejection",
+    emailAction: "REJECT",
     call: (userId, reason) => adminService.rejectKYC(userId, reason),
     delivered: "KYC rejected and notification email delivered.",
     undelivered: "KYC rejected, but the notification email could not be delivered.",
@@ -30,10 +30,12 @@ const DECISIONS = {
 
 /**
  * Approve, reject and resend actions for the selected submission, plus the
- * email delivery results recorded during this session.
+ * email delivery results recorded during this session. Approving and
+ * rejecting are asked for first (`request`) and only run once confirmed.
  */
 export const useKycDecisions = ({ queue, details, feedback }) => {
   const [deciding, setDeciding] = useState(false);
+  const [confirming, setConfirming] = useState(null);
   const [deliveryByUser, setDeliveryByUser] = useState({});
   const submission = details.submission;
 
@@ -47,7 +49,7 @@ export const useKycDecisions = ({ queue, details, feedback }) => {
     try {
       const response = await call();
       const delivered = response?.emailNotificationSent !== false;
-      const nextUser = normalizeSubmission(response?.user || submission);
+      const nextUser = mergeSubmission(submission, response?.user);
       details.setSubmission(nextUser);
       return { response, delivered, nextUser };
     } catch (err) {
@@ -70,21 +72,24 @@ export const useKycDecisions = ({ queue, details, feedback }) => {
     feedback.showSuccess(result.delivered ? config.delivered : config.undelivered);
   };
 
-  const approve = () => {
+  /** Opens the confirmation; a rejection needs its reason first. */
+  const request = (decision) => {
     if (!submission?.id) return;
-    decide("approve");
-  };
-
-  const reject = () => {
-    if (!submission?.id) return;
-
-    const reason = details.rejectReason.trim();
-    if (!reason) {
+    if (decision === "reject" && !details.rejectReason.trim()) {
       feedback.showError("A rejection reason is required.");
       return;
     }
-    decide("reject", reason);
+    setConfirming(decision);
   };
+
+  const confirm = () => {
+    const decision = confirming;
+    setConfirming(null);
+    if (!decision || !submission?.id) return;
+    decide(decision, decision === "reject" ? details.rejectReason.trim() : undefined);
+  };
+
+  const cancel = () => setConfirming(null);
 
   const resendEmail = async () => {
     if (!submission?.id || submission.kycStatus === "PENDING") return;
@@ -97,7 +102,7 @@ export const useKycDecisions = ({ queue, details, feedback }) => {
     );
     if (!result) return;
 
-    recordDelivery(userId, result.delivered, "resend");
+    recordDelivery(userId, result.delivered, "RESEND");
     queue.replaceSubmission(result.nextUser);
 
     if (result.delivered) {
@@ -112,9 +117,20 @@ export const useKycDecisions = ({ queue, details, feedback }) => {
     const recorded = deliveryByUser[item.id];
     return {
       state: recorded?.delivered ?? getEmailDeliveryState(item),
-      action: getEmailDeliveryActionLabel(recorded?.emailAction || item.kycEmailLastAction),
+      action: getEmailDeliveryActionLabel(
+        recorded?.emailAction || item.kycEmailLastAction,
+        item.kycEmailLastStatus || item.kycStatus,
+      ),
     };
   };
 
-  return { deciding, approve, reject, resendEmail, deliveryFor };
+  return {
+    deciding,
+    confirming,
+    request,
+    confirm,
+    cancel,
+    resendEmail,
+    deliveryFor,
+  };
 };

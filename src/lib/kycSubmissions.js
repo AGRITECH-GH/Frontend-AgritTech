@@ -3,7 +3,7 @@
  * status display, and email-delivery wording.
  */
 
-export const KYC_QUEUE_LIMIT = 50;
+export const KYC_PAGE_SIZE = 20;
 
 export const KYC_QUEUES = {
   pending: {
@@ -75,15 +75,15 @@ export const getPagination = (response) => {
 };
 
 /** Request parameters for one page of the chosen queue. */
-export const toQueueParams = ({ queue, query, reviewedStatus }) => {
+export const toQueueParams = ({ queue, query, reviewedStatus, page = 1 }) => {
   const search = query.trim() || undefined;
-  if (queue === "pending") return { search, page: 1, limit: KYC_QUEUE_LIMIT };
+  if (queue === "pending") return { search, page, limit: KYC_PAGE_SIZE };
 
   return {
     search,
     status: reviewedStatus === "ALL" ? undefined : reviewedStatus,
-    page: 1,
-    limit: KYC_QUEUE_LIMIT,
+    page,
+    limit: KYC_PAGE_SIZE,
   };
 };
 
@@ -109,13 +109,24 @@ export const getEmailDeliveryState = (submission) => {
   return !submission.kycEmailLastError;
 };
 
-export const getEmailDeliveryActionLabel = (action) => {
+/**
+ * Which email was sent: "approval" or "rejection". A resend repeats the
+ * decision email, so it is named after the decision.
+ */
+export const getEmailDeliveryActionLabel = (action, decision) => {
   const normalized = normalizeStatus(action);
   if (normalized === "APPROVE") return "approval";
   if (normalized === "REJECT") return "rejection";
-  if (normalized === "RESEND") return "resend";
+
+  const status = normalizeStatus(decision);
+  if (status === "APPROVED") return "approval";
+  if (status === "REJECTED") return "rejection";
   return "decision";
 };
+
+/** Applies a decision response, which carries only some fields, to the full record. */
+export const mergeSubmission = (submission, update) =>
+  normalizeSubmission({ ...submission, ...(update || {}) });
 
 export const describeEmailDeliveryState = (state) => {
   if (state === true) return "delivered";
@@ -146,6 +157,16 @@ export const countSubmittedOn = (submissions, day = new Date()) =>
     const submittedAt = new Date(submission.kycSubmittedAt || "");
     return !Number.isNaN(submittedAt.getTime()) && isSameDay(submittedAt, day);
   }).length;
+
+/**
+ * Today's submissions, counted from the newest pending page. If the whole
+ * page is from today and more exist, the real number is at least that: "20+".
+ */
+export const describeSubmittedToday = (newestPending, total, day = new Date()) => {
+  const count = countSubmittedOn(newestPending, day);
+  const pageIsAllToday = count > 0 && count === newestPending.length;
+  return pageIsAllToday && total > newestPending.length ? `${count}+` : String(count);
+};
 
 export const KYC_DOCUMENT_FIELDS = [
   { key: "nationalIdImageUrl", title: "National ID" },

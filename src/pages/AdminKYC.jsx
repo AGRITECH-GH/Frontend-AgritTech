@@ -10,17 +10,19 @@ import KycDecisionActions from "@/components/admin/kyc/KycDecisionActions";
 import KycDecisionRecord from "@/components/admin/kyc/KycDecisionRecord";
 import KycDocuments from "@/components/admin/kyc/KycDocuments";
 import KycQueueCleared from "@/components/admin/kyc/KycQueueCleared";
+import KycConfirmDecisionDialog from "@/components/admin/kyc/KycConfirmDecisionDialog";
 import { useKycFeedback } from "@/hooks/useKycFeedback";
 import { useKycQueue } from "@/hooks/useKycQueue";
 import { useKycDetails } from "@/hooks/useKycDetails";
 import { useKycDecisions } from "@/hooks/useKycDecisions";
-import { countSubmittedOn } from "@/lib/kycSubmissions";
+import { useKycCounts } from "@/hooks/useKycCounts";
 
 const AdminKYC = () => {
   const feedback = useKycFeedback();
   const queue = useKycQueue();
   const details = useKycDetails(queue.selectedId, feedback);
   const decisions = useKycDecisions({ queue, details, feedback });
+  const counts = useKycCounts(queue.version);
 
 
   const selected = details.submission;
@@ -49,12 +51,7 @@ const AdminKYC = () => {
           onFilterReviewed={queue.filterReviewed}
         />
 
-        <KycSummary
-          queue={queue.queue}
-          listedCount={queue.submissions.length}
-          submittedTodayCount={countSubmittedOn(queue.submissions)}
-          total={queue.pagination.total}
-        />
+        <KycSummary counts={counts} />
 
         <KycNotices loadError={queue.error} success={feedback.success} error={feedback.error} />
 
@@ -65,24 +62,29 @@ const AdminKYC = () => {
             loading={queue.loading}
             selectedId={queue.selectedId}
             onSelect={queue.select}
+            pagination={queue.pagination}
+            page={queue.page}
+            onPageChange={queue.goToPage}
           />
 
           <section className="space-y-6">
             {selected ? (
               <>
                 <KycSubmissionDetails submission={selected}>
-                  <div className="mt-6">
-                    <EmailDeliveryCard
-                      deliveryState={selectedDelivery.state}
-                      deliveryAction={selectedDelivery.action}
-                    />
-                  </div>
+                  {selected.kycStatus !== "PENDING" ? (
+                    <div className="mt-6">
+                      <EmailDeliveryCard
+                        deliveryState={selectedDelivery.state}
+                        deliveryAction={selectedDelivery.action}
+                      />
+                    </div>
+                  ) : null}
 
                   {selected.kycStatus === "PENDING" ? (
                     <KycDecisionActions
                       disabled={actionsDisabled}
-                      onApprove={decisions.approve}
-                      onReject={decisions.reject}
+                      onApprove={() => decisions.request("approve")}
+                      onReject={() => decisions.request("reject")}
                       rejectReason={details.rejectReason}
                       onRejectReasonChange={details.setRejectReason}
                     />
@@ -102,6 +104,16 @@ const AdminKYC = () => {
             )}
           </section>
         </div>
+
+        {decisions.confirming && selected ? (
+          <KycConfirmDecisionDialog
+            decision={decisions.confirming}
+            submission={selected}
+            reason={details.rejectReason}
+            onConfirm={decisions.confirm}
+            onCancel={decisions.cancel}
+          />
+        ) : null}
       </main>
     </AdminLayout>
   );

@@ -31,6 +31,7 @@ export const useKycQueue = () => {
   const [queue, setQueue] = useState("pending");
   const [reviewedStatus, setReviewedStatus] = useState("ALL");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
 
   const [submissions, setSubmissions] = useState([]);
@@ -48,7 +49,7 @@ export const useKycQueue = () => {
       setError("");
 
       try {
-        const response = await fetchQueue({ queue, query, reviewedStatus });
+        const response = await fetchQueue({ queue, query, reviewedStatus, page });
         if (cancelled) return;
 
         const normalized = extractSubmissions(response).map(normalizeSubmission);
@@ -75,9 +76,15 @@ export const useKycQueue = () => {
     return () => {
       cancelled = true;
     };
-  }, [query, reloadToken, queue, reviewedStatus]);
+  }, [query, reloadToken, queue, reviewedStatus, page]);
 
   const reload = () => setReloadToken((current) => current + 1);
+
+  /** Changing what is listed starts again from the first page. */
+  const fromFirstPage = (setter) => (value) => {
+    setter(value);
+    setPage(1);
+  };
 
   const refresh = () => {
     setRefreshing(true);
@@ -90,6 +97,7 @@ export const useKycQueue = () => {
     setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
     setQueue("reviewed");
     setReviewedStatus(status);
+    setPage(1);
     setSelectedId(userId);
     reload();
   };
@@ -101,10 +109,13 @@ export const useKycQueue = () => {
 
   return {
     queue,
-    selectQueue: setQueue,
+    selectQueue: fromFirstPage(setQueue),
     reviewedStatus,
-    filterReviewed: setReviewedStatus,
-    search: setQuery,
+    filterReviewed: fromFirstPage(setReviewedStatus),
+    search: fromFirstPage(setQuery),
+    page,
+    goToPage: setPage,
+    version: reloadToken,
     submissions,
     pagination,
     selectedId,

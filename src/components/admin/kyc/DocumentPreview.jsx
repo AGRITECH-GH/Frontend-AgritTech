@@ -32,7 +32,7 @@ const DocumentPreview = ({ title, url }) => {
       {isPdfDocument(url) ? (
         <iframe src={url} title={title} className="h-80 w-full bg-surface" />
       ) : (
-        <img src={url} alt={title} className="h-80 w-full object-cover" />
+        <img src={url} alt={title} className="h-80 w-full bg-surface object-contain" />
       )}
     </div>
   );

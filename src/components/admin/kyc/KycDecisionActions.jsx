@@ -1,9 +1,30 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 
-/** Approve / reject buttons and the rejection reason for a pending submission. */
+/** Rejection reason, then the approve / reject buttons, for a pending submission. */
 const KycDecisionActions = ({ disabled, onApprove, onReject, rejectReason, onRejectReasonChange }) => (
   <>
-    <div className="mt-6 grid gap-3 sm:grid-cols-2">
+    <div className="mt-6">
+      <label
+        htmlFor="kyc-reject-reason"
+        className="mb-2 block text-sm font-medium text-foreground"
+      >
+        Rejection reason
+      </label>
+      <textarea
+        id="kyc-reject-reason"
+        value={rejectReason}
+        onChange={(event) => onRejectReasonChange(event.target.value)}
+        rows={4}
+        aria-describedby="kyc-reject-reason-hint"
+        placeholder="Explain what is missing or invalid before rejecting this submission."
+        className="w-full rounded-2xl border border-border bg-white px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary"
+      />
+      <p id="kyc-reject-reason-hint" className="mt-1 text-xs text-muted">
+        Required to reject. The farmer receives it in the rejection email.
+      </p>
+    </div>
+
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
       <button
         type="button"
         onClick={onApprove}
@@ -23,23 +44,6 @@ const KycDecisionActions = ({ disabled, onApprove, onReject, rejectReason, onRej
         <XCircle className="h-4 w-4" />
         Reject KYC
       </button>
-    </div>
-
-    <div className="mt-4">
-      <label
-        htmlFor="kyc-reject-reason"
-        className="mb-2 block text-sm font-medium text-foreground"
-      >
-        Rejection reason
-      </label>
-      <textarea
-        id="kyc-reject-reason"
-        value={rejectReason}
-        onChange={(event) => onRejectReasonChange(event.target.value)}
-        rows={4}
-        placeholder="Explain what is missing or invalid before rejecting this submission."
-        className="w-full rounded-2xl border border-border bg-white px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary"
-      />
     </div>
   </>
 );

@@ -46,16 +46,12 @@ const KycSubmissionListItem = ({ submission, isSelected, onSelect }) => (
     </p>
 
     {submission.kycStatus !== "PENDING" ? (
-      <div className="mt-3 space-y-2">
-        <div
-          className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${getStatusBadgeClass(
-            submission.kycStatus,
-          )}`}
-        >
-          {getStatusLabel(submission.kycStatus)}
-        </div>
+      <div className="mt-3">
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
-          <span>Email: {getEmailDeliveryActionLabel(submission.kycEmailLastAction)}</span>
+          <span>Email: {getEmailDeliveryActionLabel(
+            submission.kycEmailLastAction,
+            submission.kycEmailLastStatus || submission.kycStatus,
+          )}</span>
           <span>
             {describeEmailDeliveryState(getEmailDeliveryState(submission))}
           </span>

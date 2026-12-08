@@ -20,7 +20,7 @@ const describeDelivery = (state, action) => {
   return {
     toneClass: "border-slate-200 bg-slate-50 text-slate-900",
     title: "Notification delivery unknown",
-    description: "No email delivery result has been recorded in this session for this submission.",
+    description: "No email delivery result is recorded for this decision.",
   };
 };
 

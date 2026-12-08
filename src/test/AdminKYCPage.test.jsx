@@ -42,9 +42,14 @@ const pendingResponse = (items, total = items.length) => ({ submissions: items, 
 
 const detailsFor = (items) => (id) => Promise.resolve({ user: items.find((item) => item.id === id) });
 
+const reviewedResponse = (reviewed) => (params = {}) => {
+    const items = reviewed.filter((item) => !params.status || item.kycStatus === params.status);
+    return Promise.resolve(pendingResponse(items));
+};
+
 const renderKyc = async ({ pending = [AMA, KOFI], reviewed = [], total } = {}) => {
     adminService.getPendingKYCSubmissions.mockResolvedValue(pendingResponse(pending, total));
-    adminService.getReviewedKYCSubmissions.mockResolvedValue(pendingResponse(reviewed));
+    adminService.getReviewedKYCSubmissions.mockImplementation(reviewedResponse(reviewed));
     adminService.getKYCStatus.mockImplementation(detailsFor([...pending, ...reviewed]));
     render(<AdminKYC />);
     await waitFor(() => expect(adminService.getPendingKYCSubmissions).toHaveBeenCalled());
@@ -54,6 +59,11 @@ const queueList = () => screen.getByRole("heading", { name: /farmers$/i }).close
 const listItem = (name) => within(queueList()).getByText(name).closest("button");
 const detailsHeading = (name) => screen.findByRole("heading", { level: 2, name });
 const summaryValue = (label) => screen.getByText(label).nextElementSibling;
+const confirmDialog = () => screen.findByRole("alertdialog");
+const decideAndConfirm = async (name) => {
+    await userEvent.click(screen.getByRole("button", { name }));
+    await userEvent.click(within(await confirmDialog()).getByRole("button", { name }));
+};
 
 beforeEach(() => {
     useAuth.mockReturnValue({ user: { fullName: "Admin Ada", email: "ada@example.test" } });
@@ -73,20 +83,57 @@ describe("Admin KYC: pending queue", () => {
         expect(within(queueList()).getByText("Farmer kofi")).toBeInTheDocument();
         expect(await detailsHeading("Farmer ama")).toBeInTheDocument();
         expect(adminService.getKYCStatus).toHaveBeenCalledWith("ama");
+        expect(screen.getByText("Not sent yet")).toBeInTheDocument();
+        expect(screen.queryByText(/Notification delivery/)).not.toBeInTheDocument();
         expect(adminService.getPendingKYCSubmissions).toHaveBeenCalledWith({
             search: undefined,
             page: 1,
-            limit: 50,
+            limit: 20,
         });
     });
 
-    test("summary shows the listed count, today's submissions and the queue total", async () => {
-        await renderKyc({ total: 7 });
+    test("summary shows whole-queue totals, not just the listed page", async () => {
+        await renderKyc({
+            total: 7,
+            reviewed: [submission("esi", { kycStatus: "REJECTED" }), submission("yaw", { kycStatus: "APPROVED" })],
+        });
         await detailsHeading("Farmer ama");
 
-        expect(summaryValue("Pending reviews")).toHaveTextContent("2");
+        await waitFor(() => expect(summaryValue("Pending reviews")).toHaveTextContent("7"));
         expect(summaryValue("Submitted today")).toHaveTextContent("1");
-        expect(summaryValue("Queue total")).toHaveTextContent("7");
+        expect(summaryValue("Approved")).toHaveTextContent("1");
+        expect(summaryValue("Rejected")).toHaveTextContent("1");
+    });
+
+    test("summary totals do not change with search", async () => {
+        await renderKyc({ total: 7 });
+        await waitFor(() => expect(summaryValue("Pending reviews")).toHaveTextContent("7"));
+        adminService.getPendingKYCSubmissions.mockResolvedValue(pendingResponse([AMA], 1));
+
+        await userEvent.type(screen.getByPlaceholderText("Search farmer by name or email"), "ama{Enter}");
+
+        await waitFor(() => expect(within(queueList()).queryByText("Farmer kofi")).not.toBeInTheDocument());
+        expect(summaryValue("Pending reviews")).toHaveTextContent("7");
+    });
+
+    test("pages through a long queue", async () => {
+        adminService.getPendingKYCSubmissions.mockResolvedValue({
+            submissions: [AMA, KOFI],
+            pagination: { total: 45, page: 1, limit: 20, totalPages: 3 },
+        });
+        adminService.getReviewedKYCSubmissions.mockImplementation(reviewedResponse([]));
+        adminService.getKYCStatus.mockImplementation(detailsFor([AMA, KOFI]));
+        render(<AdminKYC />);
+
+        const pages = await screen.findByRole("navigation", { name: "KYC list pages" });
+        expect(pages).toHaveTextContent("Page 1 of 3 · 45 farmers");
+        expect(within(pages).getByRole("button", { name: "Previous" })).toBeDisabled();
+
+        await userEvent.click(within(pages).getByRole("button", { name: "Next" }));
+
+        await waitFor(() =>
+            expect(adminService.getPendingKYCSubmissions).toHaveBeenCalledWith({ search: undefined, page: 2, limit: 20 }),
+        );
     });
 
     test("choosing another submission loads its details", async () => {
@@ -117,14 +164,14 @@ describe("Admin KYC: pending queue", () => {
 
         await userEvent.type(box, "  ama {Enter}");
         await waitFor(() =>
-            expect(adminService.getPendingKYCSubmissions).toHaveBeenLastCalledWith({ search: "ama", page: 1, limit: 50 }),
+            expect(adminService.getPendingKYCSubmissions).toHaveBeenCalledWith({ search: "ama", page: 1, limit: 20 }),
         );
 
         await userEvent.clear(box);
         await userEvent.type(box, "kofi");
         await userEvent.click(screen.getByRole("button", { name: "Search" }));
         await waitFor(() =>
-            expect(adminService.getPendingKYCSubmissions).toHaveBeenLastCalledWith({ search: "kofi", page: 1, limit: 50 }),
+            expect(adminService.getPendingKYCSubmissions).toHaveBeenCalledWith({ search: "kofi", page: 1, limit: 20 }),
         );
     });
 
@@ -132,9 +179,13 @@ describe("Admin KYC: pending queue", () => {
         await renderKyc();
         await detailsHeading("Farmer ama");
 
+        const callsBefore = adminService.getPendingKYCSubmissions.mock.calls.length;
+
         await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
-        await waitFor(() => expect(adminService.getPendingKYCSubmissions).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+            expect(adminService.getPendingKYCSubmissions.mock.calls.length).toBeGreaterThan(callsBefore),
+        );
     });
 
     test("an empty queue says so", async () => {
@@ -158,18 +209,57 @@ describe("Admin KYC: decisions", () => {
         await renderKyc();
         await detailsHeading("Farmer ama");
 
-        await userEvent.click(screen.getByRole("button", { name: "Approve KYC" }));
+        await decideAndConfirm("Approve KYC");
 
         expect(adminService.approveKYC).toHaveBeenCalledWith("ama");
         expect(await screen.findByText("KYC approved and notification email delivered.")).toBeInTheDocument();
         await waitFor(() =>
-            expect(adminService.getReviewedKYCSubmissions).toHaveBeenLastCalledWith({
+            expect(adminService.getReviewedKYCSubmissions).toHaveBeenCalledWith({
                 search: undefined,
                 status: "APPROVED",
                 page: 1,
-                limit: 50,
+                limit: 20,
             }),
         );
+    });
+
+    test("approving asks first and does nothing when cancelled", async () => {
+        await renderKyc();
+        await detailsHeading("Farmer ama");
+
+        await userEvent.click(screen.getByRole("button", { name: "Approve KYC" }));
+        const dialog = await confirmDialog();
+        expect(dialog).toHaveTextContent("Approve Farmer ama's KYC?");
+        expect(dialog).toHaveTextContent("emailed at ama@example.test");
+
+        await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(adminService.approveKYC).not.toHaveBeenCalled();
+    });
+
+    test("after a decision the details keep the farmer's contact facts and documents", async () => {
+        // The approve response only carries the KYC fields, not phone, region or documents.
+        adminService.approveKYC.mockResolvedValue({
+            user: {
+                id: "ama", fullName: "Farmer ama", email: "ama@example.test", kycStatus: "APPROVED",
+                kycEmailLastSentAt: "2026-01-12T10:00:00Z", kycEmailLastAction: "APPROVE", kycEmailLastError: null,
+            },
+            emailNotificationSent: true,
+        });
+        await renderKyc();
+        await detailsHeading("Farmer ama");
+        adminService.getReviewedKYCSubmissions.mockImplementation(
+            reviewedResponse([{ ...AMA, kycStatus: "APPROVED" }]),
+        );
+
+        await decideAndConfirm("Approve KYC");
+        await screen.findByText("KYC approved and notification email delivered.");
+        await within(queueList()).findByText("Farmer ama");
+
+        expect(screen.getByText("Volta")).toBeInTheDocument();
+        expect(screen.getByRole("img", { name: "National ID" })).toBeInTheDocument();
+        expect(screen.getByText("The approval email was accepted by the email service.")).toBeInTheDocument();
     });
 
     test("says when the approval email was not delivered", async () => {
@@ -177,7 +267,7 @@ describe("Admin KYC: decisions", () => {
         await renderKyc();
         await detailsHeading("Farmer ama");
 
-        await userEvent.click(screen.getByRole("button", { name: "Approve KYC" }));
+        await decideAndConfirm("Approve KYC");
 
         expect(
             await screen.findByText("KYC approved, but the notification email could not be delivered."),
@@ -191,6 +281,7 @@ describe("Admin KYC: decisions", () => {
         await userEvent.click(screen.getByRole("button", { name: "Reject KYC" }));
 
         expect(screen.getByText("A rejection reason is required.")).toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(adminService.rejectKYC).not.toHaveBeenCalled();
     });
 
@@ -201,12 +292,14 @@ describe("Admin KYC: decisions", () => {
 
         await userEvent.type(screen.getByLabelText("Rejection reason"), "  ID photo is blurry  ");
         await userEvent.click(screen.getByRole("button", { name: "Reject KYC" }));
+        expect(await confirmDialog()).toHaveTextContent('with this reason: "ID photo is blurry"');
+        await userEvent.click(within(await confirmDialog()).getByRole("button", { name: "Reject KYC" }));
 
         expect(adminService.rejectKYC).toHaveBeenCalledWith("ama", "ID photo is blurry");
         expect(await screen.findByText("KYC rejected and notification email delivered.")).toBeInTheDocument();
         await waitFor(() =>
-            expect(adminService.getReviewedKYCSubmissions).toHaveBeenLastCalledWith(
-                expect.objectContaining({ status: "REJECTED" }),
+            expect(adminService.getReviewedKYCSubmissions).toHaveBeenCalledWith(
+                expect.objectContaining({ status: "REJECTED", limit: 20 }),
             ),
         );
     });
@@ -216,7 +309,7 @@ describe("Admin KYC: decisions", () => {
         await renderKyc();
         await detailsHeading("Farmer ama");
 
-        await userEvent.click(screen.getByRole("button", { name: "Approve KYC" }));
+        await decideAndConfirm("Approve KYC");
 
         expect(await screen.findByText("Already reviewed")).toBeInTheDocument();
     });
@@ -268,6 +361,29 @@ describe("Admin KYC: decision history", () => {
         expect(screen.getByText("Last email error: Mailbox full")).toBeInTheDocument();
         expect(screen.getByText("Notification failed")).toBeInTheDocument();
         expect(screen.getByText(/The rejection email could not be delivered/)).toBeInTheDocument();
+        expect(screen.getByText("Last email")).toBeInTheDocument();
+        expect(screen.queryByText("REJECTED")).not.toBeInTheDocument();
+    });
+
+    test("decided farmers show their status once in the list", async () => {
+        await openHistory();
+        await detailsHeading("Farmer esi");
+
+        expect(within(listItem("Farmer esi")).getAllByText("Rejected")).toHaveLength(1);
+    });
+
+    test("a resent email is described by its decision", async () => {
+        await openHistory([
+            submission("kwame", {
+                kycStatus: "APPROVED",
+                kycEmailLastSentAt: "2026-01-11T10:00:00Z",
+                kycEmailLastAction: "RESEND",
+                kycEmailLastStatus: "APPROVED",
+            }),
+        ]);
+
+        expect(await screen.findByText("The approval email was accepted by the email service.")).toBeInTheDocument();
+        expect(within(listItem("Farmer kwame")).getByText("Email: approval")).toBeInTheDocument();
     });
 
     test("a delivered decision email says so", async () => {

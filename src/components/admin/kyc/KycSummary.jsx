@@ -1,6 +1,7 @@
 const TONE_CLASSES = {
   warning: "border-amber-200 bg-amber-50 text-amber-900",
   success: "border-green-200 bg-green-50 text-green-900",
+  danger: "border-red-200 bg-red-50 text-red-900",
   default: "border-border/60 bg-white text-foreground",
 };
 
@@ -13,16 +14,13 @@ const SummaryCard = ({ label, value, tone = "default" }) => (
   </div>
 );
 
-/** Counts for the queue on screen. */
-const KycSummary = ({ queue, listedCount, submittedTodayCount, total }) => (
-  <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-    <SummaryCard
-      label={queue === "pending" ? "Pending reviews" : "Reviewed cases"}
-      value={listedCount}
-      tone={queue === "pending" ? "warning" : "success"}
-    />
-    <SummaryCard label="Submitted today" value={submittedTodayCount} />
-    <SummaryCard label="Queue total" value={total} tone="success" />
+/** Whole-queue totals; they do not change with search, filter or page. */
+const KycSummary = ({ counts }) => (
+  <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <SummaryCard label="Pending reviews" value={counts.pending} tone="warning" />
+    <SummaryCard label="Submitted today" value={counts.submittedToday} />
+    <SummaryCard label="Approved" value={counts.approved} tone="success" />
+    <SummaryCard label="Rejected" value={counts.rejected} tone="danger" />
   </div>
 );
 
