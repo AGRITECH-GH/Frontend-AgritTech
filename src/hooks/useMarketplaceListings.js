@@ -113,6 +113,7 @@ export function useMarketplaceListings() {
     loadError,
     retry: () => setAttempt((count) => count + 1),
     applyFilters,
+    chooseCategory: (category) => show({ filters: { ...view.filters, category }, page: 1 }),
     clearFilters: () => show({ search: "", filters: EMPTY_FILTERS, page: 1, sort: "newest" }),
     clearSearch: () => show({ search: "", page: 1 }),
     goToPage: (page) => show({ page: Math.min(Math.max(1, page), totalPages) }),

@@ -1,5 +1,5 @@
 /** A dialog's submit and Cancel buttons. */
-export default function FormActions({ saving, label, savingLabel, onCancel, className = "flex gap-2" }) {
+export default function FormActions({ saving, label, savingLabel, onCancel, className = "flex flex-wrap gap-2" }) {
   return (
     <div className={className}>
       <button

@@ -28,7 +28,7 @@ vi.mock("@/components/dashboard/DashboardNavbar", () => ({ default: () => <nav>D
 const FARMER_ID = "farmer-1";
 const CATEGORIES = [
     { id: "cat-grains", name: "Grains" },
-    { id: "cat-veg", name: "Vegetables" },
+    { id: "cat-veg", name: "Vegetables", children: [{ id: "cat-leaf", name: "Leafy greens" }] },
 ];
 
 const renderAddProduct = async () => {
@@ -87,6 +87,7 @@ describe("Add Product page: listing form", () => {
         await renderAddProduct();
 
         expect(screen.getByRole("option", { name: "Vegetables" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "Vegetables › Leafy greens" })).toHaveValue("cat-leaf");
     });
 
     test("shows every required-field error when submitted empty", async () => {

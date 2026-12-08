@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCategoryId } from "@/lib/categories";
+import { describeCategoryOption, flattenCategories, getCategoryId } from "@/lib/categories";
 import { GHANA_REGIONS } from "@/lib/ghanaRegions";
 import { countActiveFilters } from "@/lib/marketplaceListings";
 
@@ -73,12 +73,12 @@ export default function MarketplaceFilters({ draft, applied, priceError, categor
             className={`${FIELD_CLASS} border-border`}
           >
             <option value="">All categories</option>
-            {categories.map((item, idx) => (
+            {flattenCategories(categories).map((entry, idx) => (
               <option
-                key={getCategoryId(item) || idx}
-                value={getCategoryId(item)}
+                key={getCategoryId(entry.category) || idx}
+                value={getCategoryId(entry.category)}
               >
-                {item?.name || "Unknown"}
+                {describeCategoryOption(entry)}
               </option>
             ))}
           </select>

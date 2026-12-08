@@ -94,7 +94,9 @@ says how, so the workaround can be removed once the backend is fixed.
   subcategories nested inside them.
   - An admin who hides a category (`isActive: false`) loses it from the admin
     list, so it can't be shown again.
-  - Subcategories appear only as a count, so they can't be edited.
+  - Subcategories arrive nested with only their id, name, description and
+    icon, without `isActive` or `parentId`. The admin page now lists and edits
+    them from that, but can't tell whether one is hidden.
 - **Change:** give the admin route its own handler. It should return every
   category, hidden ones and subcategories included, each with `parentId`,
   `isActive` and a count of its listings. Keep the public route as it is.
@@ -120,9 +122,21 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change:** answer `P2002` with 409 "A category with this name already exists",
   and an unknown parent with 400.
 
+### 11. Filtering by a category leaves out its subcategories' listings
+
+- **Where:** `getAllListings` in `src/controllers/listingController.js`
+  (`filters.categoryId = category.trim()`)
+- **Problem:** the filter matches `categoryId` exactly. Sellers can now list
+  under a subcategory, so a buyer who picks "Vegetables" in the marketplace
+  won't see listings filed under "Vegetables › Leafy greens".
+- **Change:** when the category has subcategories, match the category and all
+  of them: `categoryId: { in: [id, ...childIds] }`.
+- **Frontend today:** the filter offers subcategories as their own options,
+  and the category chips above the results offer the top-level categories.
+
 ## Missing features
 
-### 11. Sorting the listings
+### 12. Sorting the listings
 
 - **Where:** `getAllListings` in `src/controllers/listingController.js`
 - **Problem:** results are always ordered newest first (`createdAt desc`), so
@@ -133,7 +147,7 @@ says how, so the workaround can be removed once the backend is fixed.
   one page. Once the backend sorts, send `sort` (it is already in the
   marketplace's address) and drop that label.
 
-### 12. Ordering only the cart items the buyer ticked
+### 13. Ordering only the cart items the buyer ticked
 
 - **Where:** `validateCart` in `src/controllers/cartController.js` and
   `createOrder` in `src/controllers/orderController.js`
@@ -142,7 +156,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change:** accept an optional list of cart item ids in both. When it is
   present, validate and order only those items, and leave the rest in the cart.
 
-### 13. Commission and payouts for field agents
+### 14. Commission and payouts for field agents
 
 - **Where:** `src/routes/agentRoutes.js`
 - **Problem:** there is no endpoint for an agent's earned commission or payouts,
@@ -151,14 +165,14 @@ says how, so the workaround can be removed once the backend is fixed.
   commission and payout history. This first needs a decision on how commission
   is worked out from the orders of the farmers they manage.
 
-### 14. Inventory value over time
+### 15. Inventory value over time
 
 - **Problem:** the farmer's inventory value has no history, so the Inventory
   page can't show a trend (the "+2.5%" it used to show was made up).
 - **Change (optional):** store periodic snapshots of each farmer's inventory
   value, and expose them for the trend.
 
-### 15. Telling drafts apart from paused listings
+### 16. Telling drafts apart from paused listings
 
 - **Where:** the `ListingStatus` enum in `prisma/schema.prisma`
 - **Problem:** saving a draft and pausing a published listing both store

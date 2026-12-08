@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import SeoMeta from "@/components/SeoMeta";
 import MarketplaceSkeleton from "@/components/ui/MarketplaceSkeleton";
 import MarketplaceHero from "@/components/marketplace/browse/MarketplaceHero";
+import CategoryChips from "@/components/marketplace/browse/CategoryChips";
 import MarketplaceFilters from "@/components/marketplace/browse/MarketplaceFilters";
 import ResultsToolbar from "@/components/marketplace/browse/ResultsToolbar";
 import ListingCard from "@/components/marketplace/browse/ListingCard";
@@ -60,6 +61,7 @@ const Marketplace = () => {
       <Navbar minimal />
       <main className="pb-12 pt-6">
         <MarketplaceHero />
+        <CategoryChips categories={categories} selected={market.filters.category} onSelect={market.chooseCategory} />
 
         <section className="mx-auto mt-6 grid w-full max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-[280px_1fr] lg:px-8">
           <MarketplaceFilters

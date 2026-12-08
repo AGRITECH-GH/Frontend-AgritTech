@@ -45,7 +45,7 @@ const LISTINGS = [
 ];
 
 const CATEGORIES = [
-    { id: "c-veg", name: "Vegetables" },
+    { id: "c-veg", name: "Vegetables", iconUrl: "https://res.cloudinary.com/demo/veg.svg", children: [{ id: "c-leaf", name: "Leafy greens" }] },
     { id: "c-grain", name: "Grains" },
 ];
 
@@ -152,6 +152,32 @@ describe("Marketplace page", () => {
         await waitFor(() => expect(within(category).getByRole("option", { name: "Vegetables" })).toBeInTheDocument());
         const region = within(filters()).getByRole("combobox", { name: "Region" });
         expect(within(region).getAllByRole("option")).toHaveLength(17);
+    });
+
+    test("offers subcategories under their parent, sorted by name", async () => {
+        await renderMarketplace();
+        const category = within(filters()).getByRole("combobox", { name: "Category" });
+        await waitFor(() =>
+            expect(within(category).getAllByRole("option").map((o) => o.textContent)).toEqual([
+                "All categories", "Grains", "Vegetables", "Vegetables › Leafy greens",
+            ]),
+        );
+    });
+
+    test("browses by category from the chip row, icons included", async () => {
+        const user = await renderMarketplace("/marketplace?region=Volta&page=2");
+        const chips = await screen.findByRole("navigation", { name: "Browse by category" });
+        expect(within(chips).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+        expect(chips.querySelector('img[src="https://res.cloudinary.com/demo/veg.svg"]')).toBeInTheDocument();
+        expect(within(chips).queryByRole("button", { name: "Leafy greens" })).not.toBeInTheDocument();
+
+        await user.click(within(chips).getByRole("button", { name: "Vegetables" }));
+        await waitFor(() => expect(lastQuery()).toMatchObject({ category: "c-veg", location: "Volta", page: 1 }));
+        expect(within(chips).getByRole("button", { name: "Vegetables" })).toHaveAttribute("aria-pressed", "true");
+        expect(within(filters()).getByRole("combobox", { name: "Category" })).toHaveValue("c-veg");
+
+        await user.click(within(chips).getByRole("button", { name: "Vegetables" }));
+        await waitFor(() => expect(lastQuery().category).toBeUndefined());
     });
 
     test("applies category, region and price filters together", async () => {
@@ -343,5 +369,6 @@ describe("Marketplace page", () => {
         await renderMarketplace();
         expect(cardTitles()).toHaveLength(3);
         expect(within(screen.getByRole("combobox", { name: "Category" })).getAllByRole("option")).toHaveLength(1);
+        expect(screen.queryByRole("navigation", { name: "Browse by category" })).not.toBeInTheDocument();
     });
 });

@@ -22,7 +22,7 @@ const ModalDialog = ({ id, title, description, onDismiss, role = "dialog", child
         aria-labelledby={`${id}-heading`}
         aria-describedby={`${id}-description`}
         style={{ overscrollBehavior: "contain" }}
-        className="w-full max-w-md rounded-2xl border border-border/60 bg-white p-5 shadow-xl sm:p-6"
+        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-border/60 bg-white p-5 shadow-xl sm:p-6"
       >
         <h3 id={`${id}-heading`} className="text-lg font-semibold text-foreground">
           {title}

@@ -1,3 +1,4 @@
+import { describeCategoryOption, flattenCategories, getCategoryId } from "@/lib/categories";
 import { PRODUCT_UNITS } from "@/lib/inventoryProducts";
 import FormField from "./FormField";
 import { inputClassName, errorProps } from "./fieldStyles";
@@ -45,9 +46,9 @@ const ProductDetailsFields = ({ form, errors, categories, loadingCategories, onC
           {...errorProps("product-category", errors.category)}
         >
           <option value="">{loadingCategories ? "Loading..." : "Select a category"}</option>
-          {categories.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.name}
+          {flattenCategories(categories).map((entry) => (
+            <option key={getCategoryId(entry.category)} value={getCategoryId(entry.category)}>
+              {describeCategoryOption(entry)}
             </option>
           ))}
         </select>

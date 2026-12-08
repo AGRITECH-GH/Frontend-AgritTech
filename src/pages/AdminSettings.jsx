@@ -6,9 +6,14 @@ import EditCategoryDialog from "@/components/admin/settings/EditCategoryDialog";
 import { useAdminCategories } from "@/hooks/useAdminCategories";
 import { useCategoryEditor } from "@/hooks/useCategoryEditor";
 
+const NOTICE_CLASS = {
+  success: "border-green-200 bg-green-50 text-green-700",
+  warning: "border-amber-200 bg-amber-50 text-amber-800",
+};
+
 const AdminSettings = () => {
   const list = useAdminCategories();
-  const editor = useCategoryEditor({ refresh: list.refresh });
+  const editor = useCategoryEditor({ categories: list.categories, refresh: list.refresh });
 
   return (
     <AdminLayout>
@@ -16,8 +21,8 @@ const AdminSettings = () => {
         <SettingsHeader />
 
         <section className="rounded-2xl border border-border/60 bg-white p-5 shadow-sm ring-1 ring-black/5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-60">
               <h2 className="text-lg font-semibold text-foreground">
                 Categories
               </h2>
@@ -35,27 +40,42 @@ const AdminSettings = () => {
             </button>
           </div>
 
-          {editor.success && (
-            <div className="mb-3 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-              {editor.success}
-            </div>
-          )}
+          <div role="status">
+            {editor.notice && (
+              <p className={`mb-3 rounded-xl border p-3 text-sm ${NOTICE_CLASS[editor.notice.tone]}`}>
+                {editor.notice.message}
+              </p>
+            )}
+          </div>
 
           {list.error && (
-            <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {list.error}
-            </div>
+            </p>
           )}
 
           <CategoriesTable categories={list.categories} loading={list.loading} onEdit={editor.startEdit} />
         </section>
 
         {editor.isCreateOpen && (
-          <CreateCategoryDialog state={editor.create} onSubmit={editor.submitCreate} onClose={editor.closeCreate} />
+          <CreateCategoryDialog
+            state={editor.create}
+            categories={list.categories}
+            onSubmit={editor.submitCreate}
+            onClose={editor.closeCreate}
+          />
         )}
 
-        {editor.editingCategoryId && (
-          <EditCategoryDialog state={editor.edit} onSubmit={editor.submitEdit} onClose={editor.cancelEdit} />
+        {editor.editing && (
+          <EditCategoryDialog
+            state={editor.edit}
+            editing={editor.editing}
+            confirmingHide={editor.confirmingHide}
+            onConfirmHide={editor.confirmHide}
+            onKeepShowing={editor.keepShowing}
+            onSubmit={editor.submitEdit}
+            onClose={editor.cancelEdit}
+          />
         )}
       </main>
     </AdminLayout>

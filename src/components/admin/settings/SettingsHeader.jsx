@@ -6,7 +6,7 @@ export default function SettingsHeader() {
         System Settings
       </h1>
       <p className="mt-1 text-sm text-muted">
-        Manage platform taxonomy and administrative configuration.
+        Manage the product categories sellers list under and buyers browse by.
       </p>
     </div>
   );
