@@ -25,7 +25,7 @@ export default function TermsAgreement({ checked, error, onChange }) {
         </span>
       </label>
       {error && (
-        <p className="text-xs text-red-500 mt-1 ml-6">
+        <p role="alert" className="text-xs text-red-500 mt-1 ml-6">
           {error}
         </p>
       )}

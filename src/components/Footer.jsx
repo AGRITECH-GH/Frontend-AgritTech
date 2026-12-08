@@ -16,7 +16,7 @@ const Footer = () => {
         <div className="flex gap-6">
           <Link to="#" className="text-muted hover:underline">Privacy</Link>
           <Link to="#" className="text-muted hover:underline">Terms</Link>
-          <Link to="#" className="text-muted hover:underline">Contact</Link>
+          <Link to="/support" className="text-muted hover:underline">Contact</Link>
         </div>
 
         <p className="text-muted">© 2026 FarmBridge. All rights reserved.</p>

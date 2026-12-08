@@ -22,6 +22,7 @@ export default function PasswordField({ value, error, onValueChange }) {
           type={showPassword ? "text" : "password"}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
+          aria-invalid={Boolean(error)}
           placeholder="••••••••"
           autoComplete="new-password"
           className={inputClassName(error, "pl-10 pr-10")}

@@ -1,16 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
+import { getVerifyEmailPath, rememberPostVerifyRedirect } from "@/lib/authRedirect";
+import { getHomePath } from "@/lib/roleHome";
 import {
+  DOCUMENT_FIELDS,
   EMPTY_SIGN_UP_FORM,
-  getVerifyEmailPath,
+  describeDocumentProblem,
   normalizeRole,
+  placeSignUpError,
   toSignUpPayload,
   validateSignUp,
 } from "@/lib/signUpForm";
 
-const VERIFY_REDIRECT_DELAY_MS = 900;
+const NEXT_STEP_DELAY_MS = 900;
+
+/**
+ * Where a new account goes next: email verification, or straight in when
+ * the server already counts the email as verified.
+ */
+const getNextStep = ({ user, email, redirectPath }) => {
+  if (!user?.isVerified) {
+    return { path: getVerifyEmailPath(email, redirectPath), needsVerification: true };
+  }
+  const role = normalizeRole(user.role);
+  const path = role === "BUYER" && redirectPath ? redirectPath : getHomePath(role);
+  return { path, needsVerification: false };
+};
 
 /**
  * State and actions for the sign-up form: the chosen role, field values,
@@ -24,17 +41,24 @@ export function useSignUpForm({ redirectPath }) {
   const [form, setForm] = useState(EMPTY_SIGN_UP_FORM);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [nextStep, setNextStep] = useState(null);
+  const nextStepTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(nextStepTimer.current), []);
 
   const role = normalizeRole(selectedRole);
 
   const clearError = (field) => {
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setErrors((prev) => (prev[field] || prev.form ? { ...prev, [field]: undefined, form: undefined } : prev));
   };
 
   const setField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     clearError(field);
+    if (DOCUMENT_FIELDS.includes(field)) {
+      const problem = describeDocumentProblem(value);
+      if (problem) setErrors((prev) => ({ ...prev, [field]: problem }));
+    }
   };
 
   const selectRole = (value) => {
@@ -60,6 +84,7 @@ export function useSignUpForm({ redirectPath }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (loading) return;
     const newErrors = validateSignUp({ form, role: selectedRole, agreed });
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -68,15 +93,14 @@ export function useSignUpForm({ redirectPath }) {
     setErrors({});
     setLoading(true);
     try {
-      await register(toSignUpPayload(form, selectedRole));
-      setSuccess(true);
-      setTimeout(() => {
-        navigate(getVerifyEmailPath(form.email, redirectPath));
-      }, VERIFY_REDIRECT_DELAY_MS);
+      const response = await register(toSignUpPayload(form, selectedRole));
+      const step = getNextStep({ user: response?.user, email: form.email.trim(), redirectPath });
+      if (step.needsVerification) rememberPostVerifyRedirect(redirectPath);
+      setNextStep(step);
+      nextStepTimer.current = setTimeout(() => navigate(step.path), NEXT_STEP_DELAY_MS);
     } catch (err) {
-      setErrors({
-        password: err.message || "Sign-up failed. Please try again.",
-      });
+      const { field, message } = placeSignUpError(err);
+      setErrors({ [field]: message });
     } finally {
       setLoading(false);
     }
@@ -88,10 +112,9 @@ export function useSignUpForm({ redirectPath }) {
     selectedRole,
     isFarmer: role === "FARMER",
     isAgent: role === "AGENT",
-    hasSelectedRole: Boolean(selectedRole),
     agreed,
     loading,
-    success,
+    nextStep,
     setField,
     selectRole,
     setAgreement,

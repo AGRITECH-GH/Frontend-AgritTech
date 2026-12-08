@@ -1,15 +1,14 @@
 import {
   EMPTY_SIGN_UP_FORM,
   PASSWORD_RULE,
-  getLoginPath,
-  getSafeRedirect,
-  getVerifyEmailPath,
+  describeDocumentProblem,
+  placeSignUpError,
   toSignUpPayload,
   validateSignUp,
 } from "@/lib/signUpForm";
 
 const basics = { ...EMPTY_SIGN_UP_FORM, name: "Jane Doe", email: "jane@example.com", password: "SecureP1" };
-const doc = (name) => new File(["x"], name);
+const doc = (name, type = "image/png") => new File(["x"], name, { type });
 
 describe("validateSignUp", () => {
   const check = (form, role = "BUYER", agreed = true) => validateSignUp({ form, role, agreed });
@@ -23,6 +22,24 @@ describe("validateSignUp", () => {
       role: "Please select a user type to continue.",
       terms: "You must agree to the terms to continue.",
     });
+  });
+
+  test("matches the server's name and password limits", () => {
+    expect(check({ ...basics, name: " A " }).name).toBe("Enter at least 2 characters.");
+    expect(check({ ...basics, name: "A".repeat(101) }).name).toBe("Use 100 characters or fewer.");
+    expect(check({ ...basics, password: "1".repeat(129) }).password).toBe("Use 128 characters or fewer.");
+    expect(check({ ...basics, email: "  jane@example.com " })).toEqual({});
+  });
+
+  test("rejects a farmer document the server would refuse", () => {
+    const farmer = {
+      ...basics,
+      assignedRegion: "Ashanti",
+      nationalIdImage: doc("id.heic", "image/heic"),
+      farmRegistrationImage: doc("b.png"),
+      businessCertificateImage: doc("c.pdf", "application/pdf"),
+    };
+    expect(check(farmer, "FARMER")).toEqual({ nationalIdImage: "Use a JPG, PNG, WEBP or PDF file." });
   });
 
   test("checks name, email and password", () => {
@@ -96,17 +113,57 @@ describe("toSignUpPayload", () => {
   });
 });
 
-describe("redirect paths", () => {
-  test("keeps only local redirects", () => {
-    expect(getSafeRedirect("?redirect=%2Fcart")).toBe("/cart");
-    expect(getSafeRedirect("?redirect=https%3A%2F%2Fevil.test")).toBe("");
-    expect(getSafeRedirect("")).toBe("");
+describe("describeDocumentProblem", () => {
+  test("accepts JPG, PNG, WEBP and PDF up to 10 MB", () => {
+    expect(describeDocumentProblem(doc("a.jpg", "image/jpeg"))).toBe("");
+    expect(describeDocumentProblem(doc("a.webp", "image/webp"))).toBe("");
+    expect(describeDocumentProblem(doc("a.pdf", "application/pdf"))).toBe("");
   });
 
-  test("builds the log-in and verify-email links", () => {
-    expect(getLoginPath("")).toBe("/login");
-    expect(getLoginPath("/cart")).toBe("/login?redirect=%2Fcart");
-    expect(getVerifyEmailPath("a@b.co", "")).toBe("/verify-email?email=a%40b.co");
-    expect(getVerifyEmailPath("a@b.co", "/cart")).toBe("/verify-email?email=a%40b.co&redirect=%2Fcart");
+  test("falls back to the extension when the browser gives no type", () => {
+    expect(describeDocumentProblem(doc("scan.PDF", ""))).toBe("");
+    expect(describeDocumentProblem(doc("scan.heic", ""))).toBe("Use a JPG, PNG, WEBP or PDF file.");
+  });
+
+  test("names the size of a file that is too large", () => {
+    const big = doc("big.png");
+    Object.defineProperty(big, "size", { value: 12.5 * 1024 * 1024 });
+    expect(describeDocumentProblem(big)).toBe("This file is 12.5 MB. Each document must be 10 MB or less.");
+  });
+});
+
+describe("placeSignUpError", () => {
+  const apiError = (message, status, data = {}) => Object.assign(new Error(message), { status, data });
+
+  test("puts a taken email under the email field", () => {
+    expect(placeSignUpError(apiError("Email already exists", 409))).toEqual({
+      field: "email",
+      message: "An account with this email already exists. Log in instead.",
+    });
+  });
+
+  test("puts password rules under the password field", () => {
+    const error = apiError("Password must be at least 8 characters and contain at least one number", 400);
+    expect(placeSignUpError(error).field).toBe("password");
+  });
+
+  test("shows validation details and large uploads above the form", () => {
+    expect(placeSignUpError(apiError("Validation failed", 400, { errors: ["fullName is too short"] }))).toEqual({
+      field: "form",
+      message: "fullName is too short",
+    });
+    expect(placeSignUpError(apiError("File is too large", 413)).message).toBe(
+      "A document is too large. Each must be 10 MB or less.",
+    );
+  });
+
+  test("replaces server-side crashes with a plain retry message", () => {
+    expect(placeSignUpError(apiError("Internal server error", 500))).toEqual({
+      field: "form",
+      message: "We couldn't create your account. Please try again.",
+    });
+    expect(placeSignUpError(apiError("Too many attempts, please try again after 15 minutes", 429)).message).toBe(
+      "Too many attempts, please try again after 15 minutes",
+    );
   });
 });

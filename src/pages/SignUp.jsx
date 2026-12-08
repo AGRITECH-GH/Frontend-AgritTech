@@ -2,9 +2,10 @@ import { Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { User, Mail } from "lucide-react";
 import Footer from "@/components/Footer";
+import { Alert } from "@/components/ui/Alert";
 import { FarmerRegistrationFields } from "@/components/forms/FarmerRegistrationFields";
 import { AgentRegistrationFields } from "@/components/forms/AgentRegistrationFields";
-import SignUpNavbar from "@/components/auth/signup/SignUpNavbar";
+import PublicNavbar from "@/components/public/PublicNavbar";
 import SignUpSuccess from "@/components/auth/signup/SignUpSuccess";
 import GoogleSignUp from "@/components/auth/signup/GoogleSignUp";
 import RoleSelector from "@/components/auth/signup/RoleSelector";
@@ -15,7 +16,7 @@ import CreateAccountButton from "@/components/auth/signup/CreateAccountButton";
 import { cardVariants, itemVariants } from "@/components/auth/signup/signUpStyles";
 import { useSignUpForm } from "@/hooks/useSignUpForm";
 import { GHANA_REGIONS } from "@/lib/ghanaRegions";
-import { getLoginPath, getSafeRedirect } from "@/lib/signUpForm";
+import { getLoginPath, getSafeRedirect } from "@/lib/authRedirect";
 
 export default function SignUp() {
   const location = useLocation();
@@ -29,12 +30,17 @@ export default function SignUp() {
       className="min-h-screen flex flex-col"
       style={{ backgroundColor: "#f0f2ec" }}
     >
-      <SignUpNavbar loginPath={loginPath} />
+      <PublicNavbar loginPath={loginPath} />
 
       <main className="flex-1 flex items-center justify-center py-12 px-4">
         <AnimatePresence mode="wait">
-          {signUp.success ? (
-            <SignUpSuccess key="success" name={form.name} />
+          {signUp.nextStep ? (
+            <SignUpSuccess
+              key="success"
+              name={form.name.trim()}
+              email={form.email.trim()}
+              nextStep={signUp.nextStep}
+            />
           ) : (
             <motion.div
               key="form"
@@ -54,11 +60,17 @@ export default function SignUp() {
               </motion.div>
 
               <GoogleSignUp
-                disabled={!signUp.hasSelectedRole || signUp.loading}
+                disabled={signUp.loading}
                 onClick={signUp.continueWithGoogle}
               />
 
               <form onSubmit={signUp.submit} noValidate>
+                {errors.form && (
+                  <div role="alert" className="mb-5">
+                    <Alert type="error">{errors.form}</Alert>
+                  </div>
+                )}
+
                 <RoleSelector
                   value={signUp.selectedRole}
                   error={errors.role}
@@ -92,7 +104,7 @@ export default function SignUp() {
 
                 <AnimatePresence>
                   {signUp.isFarmer && (
-                    <FarmerRegistrationFields form={form} errors={errors} onFieldChange={setField} />
+                    <FarmerRegistrationFields form={form} errors={errors} onFieldChange={setField} regions={GHANA_REGIONS} />
                   )}
 
                   {signUp.isAgent && (
@@ -114,7 +126,7 @@ export default function SignUp() {
 
                 <CreateAccountButton
                   loading={signUp.loading}
-                  disabled={signUp.loading || !signUp.hasSelectedRole}
+                  disabled={signUp.loading}
                 />
               </form>
 

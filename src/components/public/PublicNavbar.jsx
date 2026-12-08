@@ -1,14 +1,24 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { transition } from "@/motionConfig";
 
-const NAV_LABELS = ["Features", "Pricing", "Support"];
+const PUBLIC_NAV_LINKS = [
+  { label: "Features", to: "/features" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "Support", to: "/support" },
+];
 
-/** The slim top bar on the sign-up page, with a collapsible mobile menu. */
-export default function SignUpNavbar({ loginPath }) {
+const navLinkClass = (size) => ({ isActive }) =>
+  [
+    `${size} font-medium transition-colors hover:text-foreground`,
+    isActive ? "text-foreground" : "text-muted",
+  ].join(" ");
+
+/** The slim top bar on public pages, with a collapsible mobile menu. */
+export default function PublicNavbar({ loginPath = "/login" }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -26,13 +36,10 @@ export default function SignUpNavbar({ loginPath }) {
         {/* Desktop: nav links + Sign In */}
         <div className="hidden md:flex items-center gap-8">
           <div className="flex items-center gap-8">
-            {NAV_LABELS.map((label) => (
-              <span
-                key={label}
-                className="text-base font-medium text-muted"
-              >
+            {PUBLIC_NAV_LINKS.map(({ label, to }) => (
+              <NavLink key={to} to={to} className={navLinkClass("text-base")}>
                 {label}
-              </span>
+              </NavLink>
             ))}
           </div>
           <Link
@@ -45,10 +52,12 @@ export default function SignUpNavbar({ loginPath }) {
 
         {/* Mobile toggle */}
         <button
+          type="button"
           className="rounded-full border border-border/70 bg-white p-2 text-foreground shadow-sm md:hidden"
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-label="Toggle navigation menu"
           aria-expanded={menuOpen}
+          aria-controls="public-mobile-menu"
         >
           {menuOpen ? (
             <X className="h-5 w-5" />
@@ -58,8 +67,9 @@ export default function SignUpNavbar({ loginPath }) {
         </button>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile menu: inert while closed so its links can't be tabbed to. */}
       <motion.div
+        id="public-mobile-menu"
         initial={false}
         animate={menuOpen ? "open" : "closed"}
         variants={{
@@ -67,16 +77,14 @@ export default function SignUpNavbar({ loginPath }) {
           closed: { height: 0, opacity: 0 },
         }}
         transition={transition}
+        inert={!menuOpen}
         className="overflow-hidden border-t border-border/60 bg-white md:hidden"
       >
         <div className="container flex flex-col gap-4 py-4">
-          {NAV_LABELS.map((label) => (
-            <span
-              key={label}
-              className="text-sm font-medium text-muted"
-            >
+          {PUBLIC_NAV_LINKS.map(({ label, to }) => (
+            <NavLink key={to} to={to} className={navLinkClass("text-sm")}>
               {label}
-            </span>
+            </NavLink>
           ))}
           <Link
             to={loginPath}

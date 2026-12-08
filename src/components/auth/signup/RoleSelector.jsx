@@ -12,8 +12,8 @@ const ROLE_OPTIONS = [
 export default function RoleSelector({ value, error, onSelect }) {
   return (
     <motion.div variants={itemVariants} className="mb-5">
-      <p className="text-sm text-gray-700 mb-2">I am a...</p>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <p id="signup-role-label" className="text-sm text-gray-700 mb-2">I am a...</p>
+      <div role="radiogroup" aria-labelledby="signup-role-label" className="grid grid-cols-3 gap-2 sm:gap-3">
         {ROLE_OPTIONS.map(({ label, value: optionValue, Icon }) => {
           const active = value === optionValue;
           return (
@@ -43,7 +43,7 @@ export default function RoleSelector({ value, error, onSelect }) {
         })}
       </div>
       {error && (
-        <p className="text-xs text-red-500 mt-1.5">{error}</p>
+        <p role="alert" className="text-xs text-red-500 mt-1.5">{error}</p>
       )}
     </motion.div>
   );

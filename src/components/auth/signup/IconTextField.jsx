@@ -16,6 +16,7 @@ export default function IconTextField({ id, label, icon: Icon, error, onValueCha
           id={id}
           {...inputProps}
           onChange={(e) => onValueChange(e.target.value)}
+          aria-invalid={Boolean(error)}
           className={inputClassName(error)}
         />
       </div>

@@ -10,6 +10,7 @@ import { authService } from "@/lib";
 import { Alert } from "@/components/ui/Alert";
 import { logger } from "@/lib/logger";
 import GoogleIcon from "@/components/auth/GoogleIcon";
+import { getSafeRedirect } from "@/lib/authRedirect";
 
 /* ─── Animation variants ─── */
 const formVariants = {
@@ -62,9 +63,7 @@ export default function Login() {
 
   useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
 
-  const redirectParam =
-    new URLSearchParams(location.search).get("redirect") || "";
-  const redirectPath = redirectParam.startsWith("/") ? redirectParam : "";
+  const redirectPath = getSafeRedirect(location.search);
   const oauthErrorCode =
     new URLSearchParams(location.search).get("error") || "";
   const oauthErrorMessage = useMemo(() => {

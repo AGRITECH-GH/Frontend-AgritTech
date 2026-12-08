@@ -5,6 +5,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { takePostVerifyRedirect } from "@/lib/authRedirect";
 import { authService } from "@/lib";
 import { useAuth } from "@/context/useAuth";
 import SignUp from "@/pages/SignUp";
@@ -47,6 +48,7 @@ const file = (name) => new File(["x"], name, { type: "image/png" });
 
 beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
 });
 
 describe("SignUp page", () => {
@@ -59,15 +61,21 @@ describe("SignUp page", () => {
         expect(screen.getByRole("link", { name: "Log In" })).toHaveAttribute("href", "/login");
     });
 
-    test("keeps Google and Create Account disabled until a role is chosen", async () => {
+    test("asks for a role instead of disabling the buttons", async () => {
         const user = renderSignUp();
-        expect(screen.getByRole("button", { name: /continue with google/i })).toBeDisabled();
-        expect(createButton()).toBeDisabled();
+        expect(screen.getByRole("button", { name: /continue with google/i })).toBeEnabled();
+        expect(createButton()).toBeEnabled();
+
+        await user.click(screen.getByRole("button", { name: /continue with google/i }));
+        expect(screen.getByRole("alert")).toHaveTextContent("Select a user type before continuing with Google.");
+        expect(authService.signInWithGoogle).not.toHaveBeenCalled();
+
+        await user.click(createButton());
+        expect(screen.getByText("Please select a user type to continue.")).toBeInTheDocument();
 
         await user.click(screen.getByRole("radio", { name: "Buyer" }));
         expect(screen.getByRole("radio", { name: "Buyer" })).toBeChecked();
-        expect(screen.getByRole("button", { name: /continue with google/i })).toBeEnabled();
-        expect(createButton()).toBeEnabled();
+        expect(screen.queryByText("Please select a user type to continue.")).not.toBeInTheDocument();
     });
 
     test("starts Google sign-up with the chosen role", async () => {
@@ -145,6 +153,12 @@ describe("SignUp page", () => {
         await user.click(createButton());
 
         expect(await screen.findByRole("heading", { name: "Account created!" })).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent("We sent a verification link to ama@example.test.");
+        expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+            "href",
+            "/verify-email?email=ama%40example.test&redirect=%2Fcart",
+        );
+        expect(takePostVerifyRedirect()).toBe("/cart");
         const payload = register.mock.calls[0][0];
         expect(payload).toBeInstanceOf(FormData);
         expect(Object.fromEntries(payload.entries())).toEqual({
@@ -175,6 +189,38 @@ describe("SignUp page", () => {
         expect(screen.getByText("Farm registration image is required for farmers.")).toBeInTheDocument();
         expect(screen.getByText("Business certificate image is required for farmers.")).toBeInTheDocument();
         expect(register).not.toHaveBeenCalled();
+    });
+
+    test("registers a farmer with region and documents", async () => {
+        register.mockResolvedValue({});
+        const user = renderSignUp();
+        await user.click(screen.getByRole("radio", { name: "Farmer" }));
+        await fillBasics(user);
+        await user.selectOptions(screen.getByLabelText("Region"), "Ashanti");
+        await user.upload(screen.getByLabelText("National ID Image"), file("id.png"));
+        await user.upload(screen.getByLabelText("Farm Registration Image"), file("farm.png"));
+        await user.upload(screen.getByLabelText("Business Certificate Image"), file("cert.png"));
+        await agree(user);
+        await user.click(createButton());
+
+        await screen.findByRole("heading", { name: "Account created!" });
+        const payload = register.mock.calls[0][0];
+        expect(payload.get("role")).toBe("FARMER");
+        expect(payload.get("region")).toBe("Ashanti");
+        expect(payload.get("nationalId").name).toBe("id.png");
+        expect(payload.get("farmRegistration").name).toBe("farm.png");
+        expect(payload.get("businessCertificate").name).toBe("cert.png");
+    });
+
+    test("flags a document the server would refuse as soon as it is picked", async () => {
+        renderSignUp();
+        const user = userEvent.setup({ applyAccept: false });
+        await user.click(screen.getByRole("radio", { name: "Farmer" }));
+        const heic = new File(["x"], "id.heic", { type: "image/heic" });
+        await user.upload(screen.getByLabelText("National ID Image"), heic);
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Use a JPG, PNG, WEBP or PDF file.");
+        expect(screen.queryByText("✓ id.heic")).not.toBeInTheDocument();
     });
 
     test("shows the names of uploaded farmer documents", async () => {
@@ -209,9 +255,9 @@ describe("SignUp page", () => {
         const user = renderSignUp();
         await user.click(screen.getByRole("radio", { name: "Agent" }));
         await fillBasics(user);
-        await user.selectOptions(screen.getByRole("combobox"), "Volta");
-        await user.type(screen.getByPlaceholderText("5.0"), "7.5");
-        await user.type(screen.getByPlaceholderText("Experienced field agent"), "  Ten years in Ho  ");
+        await user.selectOptions(screen.getByLabelText("Assigned Region"), "Volta");
+        await user.type(screen.getByLabelText("Commission Rate (%)"), "7.5");
+        await user.type(screen.getByLabelText("Agent Bio"), "  Ten years in Ho  ");
         await agree(user);
         await user.click(createButton());
 
@@ -223,23 +269,75 @@ describe("SignUp page", () => {
         expect(payload.get("bio")).toBe("Ten years in Ho");
     });
 
-    test("shows the server's error when sign-up fails", async () => {
-        register.mockRejectedValue(new Error("Email already exists"));
+    test("puts a taken email under the email field", async () => {
+        register.mockRejectedValue(Object.assign(new Error("Email already exists"), { status: 409 }));
         const user = renderSignUp();
         await user.click(screen.getByRole("radio", { name: "Buyer" }));
         await fillBasics(user);
         await agree(user);
         await user.click(createButton());
 
-        expect(await screen.findByText("Email already exists")).toBeInTheDocument();
+        const error = await screen.findByText("An account with this email already exists. Log in instead.");
+        expect(screen.getByLabelText("Email Address")).toHaveAttribute("aria-invalid", "true");
+        expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "false");
+        expect(error).toHaveAttribute("role", "alert");
         expect(createButton()).toBeEnabled();
+    });
+
+    test("shows other failures above the form until something changes", async () => {
+        register.mockRejectedValue(Object.assign(new Error("Internal server error"), { status: 500 }));
+        const user = renderSignUp();
+        await user.click(screen.getByRole("radio", { name: "Buyer" }));
+        await fillBasics(user);
+        await agree(user);
+        await user.click(createButton());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "We couldn't create your account. Please try again.",
+        );
+        await user.type(screen.getByLabelText("Full Name"), "h");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    test("goes straight in when the server has already verified the email", async () => {
+        register.mockResolvedValue({ user: { role: "BUYER", isVerified: true } });
+        const user = renderSignUp("/signup?redirect=%2Fcart");
+        await user.click(screen.getByRole("radio", { name: "Buyer" }));
+        await fillBasics(user);
+        await agree(user);
+        await user.click(createButton());
+
+        expect(await screen.findByRole("status")).toHaveTextContent("Taking you in now…");
+        await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/cart"), { timeout: 2000 });
+        expect(takePostVerifyRedirect()).toBe("");
+    });
+
+    test("rejects a short name before sending", async () => {
+        const user = renderSignUp();
+        await user.click(screen.getByRole("radio", { name: "Buyer" }));
+        await fillBasics(user, { name: "A" });
+        await agree(user);
+        await user.click(createButton());
+        expect(screen.getByText("Enter at least 2 characters.")).toBeInTheDocument();
+        expect(register).not.toHaveBeenCalled();
     });
 
     test("toggles the mobile menu", async () => {
         const user = renderSignUp();
         const toggle = screen.getByRole("button", { name: "Toggle navigation menu" });
+        const menu = document.getElementById("public-mobile-menu");
         expect(toggle).toHaveAttribute("aria-expanded", "false");
+        expect(menu).toHaveAttribute("inert");
         await user.click(toggle);
         expect(toggle).toHaveAttribute("aria-expanded", "true");
+        expect(menu).not.toHaveAttribute("inert");
+    });
+
+    test("links the top bar to the Features, Pricing and Support pages", () => {
+        renderSignUp();
+        for (const [name, href] of [["Features", "/features"], ["Pricing", "/pricing"], ["Support", "/support"]]) {
+            const links = screen.getAllByRole("link", { name });
+            expect(links.map((link) => link.getAttribute("href"))).toEqual([href, href]);
+        }
     });
 });
