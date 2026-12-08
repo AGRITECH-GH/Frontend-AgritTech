@@ -1,51 +1,45 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, Package, AlertCircle } from "lucide-react";
-import {
-  getStatusMeta,
-  formatCurrency,
-  formatDate,
-  ALLOWED_TRANSITIONS,
-} from "@/lib/orderUtils";
+import { ChevronDown } from "lucide-react";
+import { formatCurrency, formatDate } from "@/lib/orderUtils";
+import { formatOrderNumber, getAllowedTransitions } from "@/lib/orderList";
+import { useForcedOpen } from "@/hooks/useForcedOpen";
+import { useOrderStatusChange } from "@/hooks/useOrderStatusChange";
+import ItemThumbnail from "./ItemThumbnail";
+import OrderStatusBadge from "./OrderStatusBadge";
+import StatusActions from "./StatusActions";
+import StatusChangeError from "./StatusChangeError";
 
+const ItemLine = ({ item }) => (
+  <div className="flex items-center gap-3 rounded-lg border border-border/40 px-3 py-2">
+    <ItemThumbnail item={item} />
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-medium text-foreground">
+        {item.name}
+      </p>
+      <p className="text-xs text-muted">
+        Quantity: {item.quantity} @ Unit Price:{" "}
+        {formatCurrency(item.unitPrice)} ={" "}
+        {formatCurrency(item.totalPrice)}
+      </p>
+    </div>
+  </div>
+);
+
+/** One order in the farmer's table, with its items and status buttons folding open below. */
 export function FarmerOrderTableRow({
   order,
   onUpdateStatus,
   forceOpen = false,
   currentRole,
 }) {
-  const [open, setOpen] = useState(false);
-  const [updatingStatus, setUpdatingStatus] = useState("");
-  const [statusError, setStatusError] = useState("");
+  const [open, setOpen] = useForcedOpen(forceOpen);
+  const { updatingStatus, statusError, changeStatus } = useOrderStatusChange(order.id, onUpdateStatus);
 
-  useEffect(() => {
-    if (forceOpen) setOpen(true);
-  }, [forceOpen]);
-
-  const meta = getStatusMeta(order.status);
-  const allowedTransitions = (ALLOWED_TRANSITIONS[currentRole] || []).filter(
-    (status) => status !== order.status,
-  );
-
-  const handleStatusChange = async (status) => {
-    setUpdatingStatus(status);
-    setStatusError("");
-    try {
-      await onUpdateStatus(order.id, status);
-    } catch (err) {
-      setStatusError(err?.message || "Failed to update status");
-    } finally {
-      setUpdatingStatus("");
-    }
-  };
 
   return (
     <>
       <tr className="border-b border-border/50 align-top">
         <td className="px-4 py-3 text-sm font-semibold text-foreground">
-          #
-          {String(order.id || "")
-            .slice(-8)
-            .toUpperCase()}
+          #{formatOrderNumber(order.id)}
         </td>
         <td className="px-4 py-3 text-sm text-foreground">
           {order.buyerName || "-"}
@@ -60,12 +54,7 @@ export function FarmerOrderTableRow({
           {formatCurrency(order.total)}
         </td>
         <td className="px-4 py-3">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${meta.bg} ${meta.color}`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-            {meta.label}
-          </span>
+          <OrderStatusBadge status={order.status} />
         </td>
         <td className="px-4 py-3 text-right">
           <button
@@ -91,68 +80,17 @@ export function FarmerOrderTableRow({
 
               <div className="space-y-2">
                 {order.items.map((item, idx) => (
-                  <div
-                    key={item.id || idx}
-                    className="flex items-center gap-3 rounded-lg border border-border/40 px-3 py-2"
-                  >
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#f0f4e5] text-primary">
-                        <Package className="h-4 w-4" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {item.name}
-                      </p>
-                      <p className="text-xs text-muted">
-                        Quantity: {item.quantity} @ Unit Price:{" "}
-                        {formatCurrency(item.unitPrice)} ={" "}
-                        {formatCurrency(item.totalPrice)}
-                      </p>
-                    </div>
-                  </div>
+                  <ItemLine key={item.id || idx} item={item} />
                 ))}
               </div>
 
-              {statusError && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  {statusError}
-                </div>
-              )}
-
-              {allowedTransitions.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {allowedTransitions.map((status) => {
-                    const sm = getStatusMeta(status);
-                    const isLoading = updatingStatus === status;
-                    return (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => handleStatusChange(status)}
-                        disabled={!!updatingStatus}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${sm.bg} ${sm.color} hover:opacity-80`}
-                      >
-                        {isLoading ? (
-                          <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                        ) : (
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${sm.dot}`}
-                          />
-                        )}
-                        Mark {sm.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <StatusChangeError message={statusError} className="mt-3" />
+              <StatusActions
+                transitions={getAllowedTransitions(currentRole, order.status)}
+                updatingStatus={updatingStatus}
+                onChange={changeStatus}
+                className="mt-3 flex flex-wrap gap-2"
+              />
             </div>
           </td>
         </tr>
