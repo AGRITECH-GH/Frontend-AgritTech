@@ -1,11 +1,8 @@
 import { motion } from "framer-motion";
 import { transition } from "@/motionConfig";
 
-export const AgentRegistrationFields = ({ form, setForm, errors, setErrors, regions }) => {
-  const handleChange = (field) => (e) => {
-    setForm((prev) => ({ ...prev, [field]: e.target.value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-  };
+export const AgentRegistrationFields = ({ form, errors, onFieldChange, regions }) => {
+  const handleChange = (field) => (e) => onFieldChange(field, e.target.value);
 
   return (
     <motion.div

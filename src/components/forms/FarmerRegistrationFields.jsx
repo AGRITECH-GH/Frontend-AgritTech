@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { transition } from "@/motionConfig";
 
-export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, regions }) => {
+export const FarmerRegistrationFields = ({ form, errors, onFieldChange, regions }) => {
   return (
     <motion.div
       key="farmerFields"
@@ -15,12 +15,7 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
         <select
           id="farmer-region"
           value={form.assignedRegion}
-          onChange={(e) => {
-            setForm((prev) => ({ ...prev, assignedRegion: e.target.value }));
-            if (errors.assignedRegion) {
-              setErrors((prev) => ({ ...prev, assignedRegion: undefined }));
-            }
-          }}
+          onChange={(e) => onFieldChange("assignedRegion", e.target.value)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.assignedRegion
@@ -48,18 +43,7 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
           id="farmer-national-id"
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              nationalIdImage: e.target.files?.[0] || null,
-            }));
-            if (errors.nationalIdImage) {
-              setErrors((prev) => ({
-                ...prev,
-                nationalIdImage: undefined,
-              }));
-            }
-          }}
+          onChange={(e) => onFieldChange("nationalIdImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.nationalIdImage
@@ -87,18 +71,7 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
           id="farmer-farm-registration"
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              farmRegistrationImage: e.target.files?.[0] || null,
-            }));
-            if (errors.farmRegistrationImage) {
-              setErrors((prev) => ({
-                ...prev,
-                farmRegistrationImage: undefined,
-              }));
-            }
-          }}
+          onChange={(e) => onFieldChange("farmRegistrationImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.farmRegistrationImage
@@ -126,18 +99,7 @@ export const FarmerRegistrationFields = ({ form, setForm, errors, setErrors, reg
           id="farmer-business-cert"
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => {
-            setForm((prev) => ({
-              ...prev,
-              businessCertificateImage: e.target.files?.[0] || null,
-            }));
-            if (errors.businessCertificateImage) {
-              setErrors((prev) => ({
-                ...prev,
-                businessCertificateImage: undefined,
-              }));
-            }
-          }}
+          onChange={(e) => onFieldChange("businessCertificateImage", e.target.files?.[0] || null)}
           className={[
             "w-full rounded-xl border bg-white px-4 py-2.5 text-sm outline-none transition-colors",
             errors.businessCertificateImage
