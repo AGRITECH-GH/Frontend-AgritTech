@@ -1,41 +1,40 @@
 import { ArrowLeftRight } from "lucide-react";
 import BarterOfferCard from "./BarterOfferCard";
+import PanelHeader from "./PanelHeader";
 
-/**
- * BarterOffersPanel – shows incoming barter offers with Review / Decline actions.
- *
- * @param {{ offers: Array, newCount: number, onReview: (offer) => void, onDecline: (id) => void, processingOfferId?: string|null }} props
- */
-const BarterOffersPanel = ({ offers, newCount, onReview, onDecline, processingOfferId = null }) => {
-  const list = Array.isArray(offers) ? offers : [];
+/** Barter offers waiting for the farmer's reply. */
+const BarterOffersPanel = ({ offers, updating, errors, onView, onReject }) => (
+  <section aria-labelledby="barter-offers-title" className="flex flex-col rounded-2xl bg-white p-5 shadow-sm">
+    <PanelHeader
+      id="barter-offers-title"
+      title="Barter offers"
+      Icon={ArrowLeftRight}
+      badge={
+        offers.length > 0 && (
+          <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">{offers.length} waiting</span>
+        )
+      }
+      linkTo="/farmer/proposals"
+      linkLabel="See all"
+    />
 
-  return (
-    <div className="flex flex-col rounded-2xl bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <ArrowLeftRight className="h-4 w-4 text-primary" />
-          <h2 className="text-base font-bold text-foreground">Barter Offers</h2>
-        </div>
-        {newCount > 0 && (
-          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">{newCount} NEW</span>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        {list.map((offer, index) => (
+    {offers.length === 0 ? (
+      <p className="py-4 text-center text-sm text-muted">No offers are waiting for your reply.</p>
+    ) : (
+      <ul className="flex flex-col gap-3">
+        {offers.map((offer) => (
           <BarterOfferCard
-            key={offer?.id ?? index}
+            key={offer.id}
             offer={offer}
-            processing={processingOfferId === offer?.id}
-            onReview={onReview}
-            onDecline={onDecline}
+            updating={updating === offer.id}
+            error={errors[offer.id]}
+            onView={onView}
+            onReject={onReject}
           />
         ))}
-
-        {list.length === 0 && <p className="text-center text-sm text-muted py-4">No pending offers.</p>}
-      </div>
-    </div>
-  );
-};
+      </ul>
+    )}
+  </section>
+);
 
 export default BarterOffersPanel;

@@ -4,7 +4,7 @@
  */
 import { getIdentifier } from "@/lib/dashboardUtils";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
-import { formatUnit } from "@/lib/marketplaceListings";
+import { describeAmount as describeQuantity } from "@/lib/marketplaceListings";
 
 export const BARTER_TABS = [
   { key: "all", label: "All" },
@@ -27,11 +27,7 @@ const firstImageUrl = (images) => {
 };
 
 /** "20 kg", or "20" when the unit isn't known. */
-const describeAmount = (quantity, unit) => {
-  if (!quantity) return "";
-  const label = formatUnit(unit);
-  return label ? `${quantity} ${label}` : String(quantity);
-};
+const describeAmount = (quantity, unit) => (quantity ? describeQuantity(quantity, unit) : "");
 
 /** What the requester offers: a listing of theirs, or something described. */
 const describeOfferedItem = (request, offeredListing) => ({

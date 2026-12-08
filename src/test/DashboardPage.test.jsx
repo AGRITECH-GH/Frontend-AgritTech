@@ -22,14 +22,14 @@ const ama = { id: "f1", role: "FARMER", fullName: "Ama Mensah", region: "Ashanti
 const mine = { seller: { id: "f1" } };
 
 const LISTINGS = [
-  { id: "l1", title: "Wheat Grain", quantity: 100, quantityAvailable: 80, unit: "KG", pricePerUnit: 120, ...mine },
-  { id: "l2", title: "Yellow Corn", quantity: 100, quantityAvailable: 50, unit: "BAG", pricePerUnit: 98, ...mine },
-  { id: "l3", title: "Soy Beans", quantity: 100, quantityAvailable: 10, pricePerUnit: 110, ...mine },
+  { id: "l1", title: "Wheat grain", quantity: 100, quantityAvailable: 80, unit: "KG", pricePerUnit: 120, status: "ACTIVE", ...mine },
+  { id: "l2", title: "Yellow corn", quantity: 100, quantityAvailable: 50, unit: "BAG", pricePerUnit: 98, status: "ACTIVE", ...mine },
+  { id: "l3", title: "Soy beans", quantity: 100, quantityAvailable: 10, pricePerUnit: 110, status: "ACTIVE", ...mine },
 ];
 
 const ORDERS = [
-  { id: "abcdef123456", totalPrice: 250, createdAt: "2026-12-01T10:00:00Z" },
-  { id: "987654fedcba", totalPrice: 90, createdAt: "2026-11-28T10:00:00Z" },
+  { id: "abcdef123456", status: "PENDING", totalPrice: 250, buyer: { fullName: "Yaw" }, createdAt: "2026-12-01T10:00:00Z" },
+  { id: "987654fedcba", status: "DELIVERED", totalPrice: 90, createdAt: "2026-11-28T10:00:00Z" },
 ];
 
 const OFFERS = [
@@ -38,9 +38,10 @@ const OFFERS = [
     status: "PENDING",
     message: "Trade maize for wheat",
     offeredQuantity: 20,
-    requester: { fullName: "Kofi Boateng" },
-    targetListing: { id: "l1", title: "Wheat Grain", ...mine },
-    offeredListing: { id: "o1", title: "Maize" },
+    requestedQuantity: 10,
+    requester: { id: "k1", fullName: "Kofi Boateng" },
+    targetListing: { id: "l1", title: "Wheat grain", unit: "KG", ...mine },
+    offeredListing: { id: "o1", title: "Maize", unit: "BAG" },
     createdAt: "2026-12-05T10:00:00Z",
   },
 ];
@@ -64,11 +65,14 @@ const renderDashboard = () => {
   return userEvent.setup();
 };
 
-const loaded = () => screen.findByRole("heading", { name: "Welcome back, Ama Mensah!" });
+const loaded = () => screen.findByRole("heading", { name: "Barter offers" });
+const offers = () => screen.getByRole("region", { name: "Barter offers" });
 
 beforeEach(() => {
-  listingsService.getListings.mockResolvedValue({ listings: LISTINGS });
-  ordersService.getMyOrders.mockResolvedValue({ orders: ORDERS });
+  listingsService.getListings.mockResolvedValue({ listings: LISTINGS, pagination: { total: 7 } });
+  ordersService.getMyOrders.mockImplementation(({ status }) =>
+    Promise.resolve(status === "PENDING" ? { orders: [ORDERS[0]], pagination: { total: 2 } } : { orders: ORDERS }),
+  );
   barterService.getBarterRequests.mockResolvedValue({ barterRequests: OFFERS });
   barterService.updateBarterStatus.mockResolvedValue({});
   agentsService.getAllAgents.mockResolvedValue({ agents: [], pagination: { total: 0, page: 1, totalPages: 1 } });
@@ -83,107 +87,143 @@ test("greets the farmer once the figures load", async () => {
   renderDashboard();
   expect(screen.queryByRole("heading", { name: /Welcome back/ })).not.toBeInTheDocument();
   await loaded();
-  expect(screen.getByText("Here's what is happening on your farm today.")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Welcome back, Ama Mensah!" })).toBeInTheDocument();
 });
 
-test("shows the farmer's figures, each opening its page", async () => {
+test("shows the real counts, each a link named by what it counts", async () => {
   const user = renderDashboard();
   await loaded();
-
-  expect(screen.getByRole("button", { name: "View Active Listings details" })).toHaveTextContent("3 Products");
-  expect(screen.getByRole("button", { name: "View Total Orders details" })).toHaveTextContent("2 Orders");
-  expect(screen.getByRole("button", { name: "View Barter Offers details" })).toHaveTextContent("1 Pending");
-
-  await user.click(screen.getByRole("button", { name: "View Total Orders details" }));
-  expect(screen.getByTestId("location")).toHaveTextContent("/orders?status=PENDING");
+  expect(screen.getByRole("link", { name: /Active listings\s*7/ })).toHaveAttribute("href", "/farmer/inventory");
+  expect(screen.getByRole("link", { name: /Orders to handle\s*2/ })).toHaveAttribute("href", "/orders?status=PENDING");
+  await user.click(screen.getByRole("link", { name: /Offers waiting\s*1/ }));
+  expect(screen.getByTestId("location")).toHaveTextContent("/farmer/proposals");
 });
 
 test.each([
-  ["View Active Listings details", "/farmer/inventory"],
-  ["View Barter Offers details", "/farmer/proposals"],
-  [/Add New Product/, "/farmer/inventory/add-product"],
-  [/View Ledger/, "/farmer/ledger"],
-  ["View All", "/farmer/inventory"],
-  ["View Full History", "/activity"],
-])("%s opens %s", async (name, path) => {
-  const user = renderDashboard();
-  await loaded();
-  await user.click(screen.getByRole("button", { name }));
-  expect(screen.getByTestId("location")).toHaveTextContent(path);
-});
-
-test("lists the farmer's products with stock, price and how much is left", async () => {
+  ["Add a product", "/farmer/inventory/add-product"],
+  ["Open your ledger", "/farmer/ledger"],
+  ["Help centre", "/support"],
+  ["See all activity", "/activity"],
+])("%s is a link to %s", async (name, path) => {
   renderDashboard();
   await loaded();
-  const wheat = screen.getByText("Wheat Grain").closest(".grid");
-  expect(wheat).toHaveTextContent("80 KG");
-  expect(wheat).toHaveTextContent("₵120.00");
-  expect(wheat).toHaveTextContent("Stable");
-  expect(screen.getByText("Yellow Corn").closest(".grid")).toHaveTextContent("Medium");
-  expect(screen.getByText("Soy Beans").closest(".grid")).toHaveTextContent("Low");
+  expect(screen.getAllByRole("link", { name: new RegExp(name) })[0]).toHaveAttribute("href", path);
 });
 
-test("shows recent orders as activity", async () => {
+test("lists active listings with stock, price in cedis and how much is left", async () => {
   renderDashboard();
   await loaded();
-  expect(screen.getAllByText("Order Confirmed")).toHaveLength(2);
-  expect(screen.getByText("Order #abcdef12 - 250 GHS")).toBeInTheDocument();
+  const panel = screen.getByRole("region", { name: "Active listings" });
+  const wheat = within(panel).getByText("Wheat grain").closest("li");
+  expect(wheat).toHaveTextContent("80 kg");
+  expect(wheat).toHaveTextContent("GH₵");
+  expect(wheat).toHaveTextContent("Plenty left");
+  expect(within(panel).getByText("Soy beans").closest("li")).toHaveTextContent("Running low");
+  expect(within(panel).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/farmer/inventory");
 });
 
-test("lists pending barter offers and can decline one", async () => {
+test("with no listings, offers a way to add one", async () => {
+  listingsService.getListings.mockResolvedValue({ listings: [], pagination: { total: 0 } });
+  renderDashboard();
+  await loaded();
+  const panel = screen.getByRole("region", { name: "Active listings" });
+  expect(panel).toHaveTextContent("You have no active listings.");
+  expect(within(panel).getByRole("link", { name: "Add a product" })).toHaveAttribute("href", "/farmer/inventory/add-product");
+});
+
+test("recent orders show their real status and open the order", async () => {
+  renderDashboard();
+  await loaded();
+  const panel = screen.getByRole("region", { name: "Recent orders" });
+  expect(within(panel).getByRole("link", { name: /New order/ })).toHaveAttribute("href", "/orders/abcdef123456");
+  expect(within(panel).getByRole("link", { name: /Order delivered/ })).toHaveAttribute("href", "/orders/987654fedcba");
+});
+
+test("with no orders, says where they will appear", async () => {
+  ordersService.getMyOrders.mockResolvedValue({ orders: [], pagination: { total: 0 } });
+  renderDashboard();
+  await loaded();
+  expect(screen.getByRole("region", { name: "Recent orders" })).toHaveTextContent("No orders yet.");
+});
+
+test("an offer says who offers what for which listing", async () => {
+  renderDashboard();
+  await loaded();
+  expect(offers()).toHaveTextContent("1 waiting");
+  const card = within(offers()).getByRole("listitem");
+  expect(card).toHaveTextContent("Kofi Boateng");
+  expect(card).toHaveTextContent("for your Wheat grain");
+  expect(card).toHaveTextContent("5 Dec 2026");
+  expect(card).toHaveTextContent("Trade maize for wheat");
+  expect(within(offers()).getByRole("link", { name: "See all" })).toHaveAttribute("href", "/farmer/proposals");
+});
+
+test("rejecting asks first, and keeping it changes nothing", async () => {
   const user = renderDashboard();
   await loaded();
-  expect(screen.getByText("1 NEW")).toBeInTheDocument();
-  expect(screen.getByText("Trade maize for wheat")).toBeInTheDocument();
+  await user.click(within(offers()).getByRole("button", { name: "Reject" }));
+  const confirm = screen.getByRole("alertdialog", { name: "Reject this proposal?" });
+  await user.click(within(confirm).getByRole("button", { name: "Keep it" }));
+  expect(barterService.updateBarterStatus).not.toHaveBeenCalled();
+  expect(offers()).toHaveTextContent("Kofi Boateng");
+});
 
-  await user.click(screen.getByRole("button", { name: "Decline" }));
+test("confirming a rejection takes the offer away and says so", async () => {
+  const user = renderDashboard();
+  await loaded();
+  await user.click(within(offers()).getByRole("button", { name: "Reject" }));
+  await user.click(screen.getByRole("button", { name: "Reject proposal" }));
   expect(barterService.updateBarterStatus).toHaveBeenCalledWith("b1", { status: "REJECTED" });
-  expect(await screen.findByText("Barter request rejected successfully.")).toBeInTheDocument();
-  expect(screen.getByText("No pending offers.")).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent("You rejected Kofi Boateng's proposal.");
+  expect(offers()).toHaveTextContent("No offers are waiting for your reply.");
 });
 
-test("reviewing an offer opens its details, where it can be accepted", async () => {
+test("accepting from the offer's details asks first", async () => {
   const user = renderDashboard();
   await loaded();
-  await user.click(screen.getByRole("button", { name: "Review" }));
-
-  const dialog = screen.getByRole("dialog", { name: "Trade Details" });
-  expect(within(dialog).getByText("From Kofi Boateng")).toBeInTheDocument();
-  await user.click(within(dialog).getByRole("button", { name: "Accept" }));
-
+  await user.click(within(offers()).getByRole("button", { name: "View offer" }));
+  const details = screen.getByRole("dialog");
+  await user.click(within(details).getByRole("button", { name: "Accept" }));
+  await user.click(screen.getByRole("button", { name: "Accept trade" }));
   expect(barterService.updateBarterStatus).toHaveBeenCalledWith("b1", { status: "ACCEPTED" });
-  expect(await screen.findByText("Barter request accepted successfully.")).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 2000 });
-  expect(screen.getByText("No pending offers.")).toBeInTheDocument();
+  expect(await screen.findByRole("status")).toHaveTextContent("You accepted Kofi Boateng's proposal.");
 });
 
-test("a failed accept stays open and says why", async () => {
-  barterService.updateBarterStatus.mockRejectedValue(new Error("This barter request has already been resolved"));
+test("a failed answer stays on its card and says why", async () => {
+  barterService.updateBarterStatus.mockRejectedValue({ status: 400, message: "This barter request has already been resolved" });
   const user = renderDashboard();
   await loaded();
-  await user.click(screen.getByRole("button", { name: "Review" }));
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Accept" }));
-
-  expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
-    "This barter request has already been resolved",
-  );
-  expect(screen.getByText("1 NEW")).toBeInTheDocument();
+  await user.click(within(offers()).getByRole("button", { name: "Reject" }));
+  await user.click(screen.getByRole("button", { name: "Reject proposal" }));
+  expect(await within(offers()).findByRole("alert")).toHaveTextContent("This barter request has already been resolved");
+  expect(offers()).toHaveTextContent("1 waiting");
 });
 
-test("the notice clears itself after a few seconds", async () => {
+test("the success notice fades on its own", async () => {
   const user = renderDashboard();
   await loaded();
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  await user.click(screen.getByRole("button", { name: "Decline" }));
-  expect(await screen.findByText("Barter request rejected successfully.")).toBeInTheDocument();
-  act(() => vi.advanceTimersByTime(3100));
-  expect(screen.queryByText("Barter request rejected successfully.")).not.toBeInTheDocument();
+  await user.click(within(offers()).getByRole("button", { name: "Reject" }));
+  await user.click(screen.getByRole("button", { name: "Reject proposal" }));
+  await screen.findByRole("status");
+  act(() => vi.advanceTimersByTime(8100));
+  expect(screen.queryByText("You rejected Kofi Boateng's proposal.")).not.toBeInTheDocument();
 });
 
-test("Call Agent opens the agent request", async () => {
+test("a failed load says so and can be tried again", async () => {
+  listingsService.getListings.mockRejectedValueOnce(new Error("offline"));
+  const user = renderDashboard();
+  const alert = await screen.findByRole("alert");
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  await loaded();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("agents load only when the farmer asks for one", async () => {
   const user = renderDashboard();
   await loaded();
-  await user.click(screen.getByRole("button", { name: /Call Agent/ }));
-  expect(screen.getByRole("dialog", { name: "Request a Field Agent" })).toBeInTheDocument();
+  expect(agentsService.getAllAgents).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Find a field agent" }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
   await waitFor(() => expect(agentsService.getAllAgents).toHaveBeenCalled());
 });

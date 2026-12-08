@@ -1,12 +1,12 @@
 import {
   buildBarterRequest,
-  describeAmount,
   describeCreateBarterError,
   describeListingDetails,
   pickOfferableListings,
   pickTargetListings,
   validateBarterOffer,
 } from "@/lib/barterOffer";
+import { describeAmount } from "@/lib/marketplaceListings";
 
 test("offers only the farmer's own active listings", () => {
   const mine = { id: "o1", seller: { id: "f2" } };

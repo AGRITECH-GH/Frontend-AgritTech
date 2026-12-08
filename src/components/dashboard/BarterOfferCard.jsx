@@ -1,42 +1,41 @@
-/** One incoming offer: opening it reviews it, or it can be declined here. */
-export default function BarterOfferCard({ offer, processing, onReview, onDecline }) {
+import { STATUS_ACTIONS } from "@/lib/barterProposals";
+import { describeOffer, describeOfferDate } from "@/lib/farmerDashboard";
+
+/** One offer waiting for a reply: what's offered, then view it or reject it. */
+export default function BarterOfferCard({ offer, updating, error, onView, onReject }) {
   return (
-    <button
-      type="button"
-      onClick={() => onReview?.(offer)}
-      className="w-full text-left cursor-pointer rounded-xl border border-border/60 bg-surface p-4"
-    >
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-primary">{offer?.category || "Barter"}</span>
-        <span className="text-xs text-muted">{offer?.timeAgo || "Now"}</span>
+    <li className="rounded-xl border border-border/60 bg-surface p-4">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="truncate text-sm font-semibold text-foreground">{offer.otherPartyName}</p>
+        <span className="shrink-0 text-xs text-muted">{describeOfferDate(offer)}</span>
       </div>
+      <p className="text-sm text-foreground/80">{describeOffer(offer)}</p>
+      {offer.message && <p className="mt-1 line-clamp-2 text-xs italic text-muted">“{offer.message}”</p>}
 
-      <p className="mb-3 text-sm text-foreground/80">{offer?.description || "No description provided."}</p>
+      {error && (
+        <p role="alert" className="mt-2 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
 
-      <div className="flex gap-2">
+      <div className="mt-3 flex gap-2">
         <button
           type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onReview?.(offer);
-          }}
-          disabled={processing}
+          onClick={() => onView(offer)}
+          disabled={updating}
           className="flex-1 rounded-lg bg-primary py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
         >
-          {processing ? "Processing..." : "Review"}
+          View offer
         </button>
         <button
           type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDecline(offer?.id);
-          }}
-          disabled={processing}
-          className="flex-1 rounded-lg border border-border py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-70"
+          onClick={() => onReject(offer)}
+          disabled={updating}
+          className="flex-1 rounded-lg border border-border bg-white py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-70"
         >
-          Decline
+          {updating ? "Updating…" : STATUS_ACTIONS.rejected.button}
         </button>
       </div>
-    </button>
+    </li>
   );
 }

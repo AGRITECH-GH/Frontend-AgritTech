@@ -4,7 +4,7 @@
  */
 import { getIdentifier } from "@/lib/dashboardUtils";
 import { getListingOwnerId, normalizeId } from "@/lib/barterProposals";
-import { formatUnit } from "@/lib/marketplaceListings";
+import { describeAmount } from "@/lib/marketplaceListings";
 
 export const getListingId = (listing) => listing?.id || listing?._id || null;
 
@@ -12,14 +12,6 @@ export const getListingTitle = (listing) =>
   listing?.title || listing?.name || listing?.productName || "Untitled listing";
 
 export const getListingStock = (listing) => Number(listing?.quantityAvailable ?? listing?.quantity ?? 0);
-
-/** "20 crates", "1 crate", "5 kg"; just the number when the unit isn't known. */
-export const describeAmount = (quantity, unit) => {
-  const label = formatUnit(unit);
-  if (!label) return String(quantity);
-  const plural = Number(quantity) !== 1 && label !== "kg" ? "s" : "";
-  return `${quantity} ${label}${plural}`;
-};
 
 export const describeListingStock = (listing) => describeAmount(getListingStock(listing), listing?.unit);
 

@@ -1,108 +1,107 @@
 import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "@/context/useAuth";
 import { barterService, listingsService, ordersService } from "@/lib";
+import { describeUpdateError } from "@/lib/barterProposals";
 import { getIdentifier, toArray } from "@/lib/dashboardUtils";
 import {
+  DASHBOARD_PRODUCT_LIMIT,
   buildDashboardStats,
   buildRecentActivity,
+  describeDashboardLoadError,
   pickDashboardProducts,
-  pickIncomingOffers,
+  pickWaitingOffers,
+  readTotal,
 } from "@/lib/farmerDashboard";
 import { logger } from "@/lib/logger";
 
-const OFFER_ACTIONS = {
-  accept: { status: "ACCEPTED", done: "Barter request accepted successfully.", failed: "Failed to accept barter offer." },
-  decline: { status: "REJECTED", done: "Barter request rejected successfully.", failed: "Failed to decline barter offer." },
-};
+const EMPTY = { products: [], activeListings: 0, ordersToHandle: 0, offers: [], activity: [] };
 
 /**
- * The farmer dashboard's data: their products, orders, incoming barter
- * offers and recent activity, and accepting or declining an offer.
+ * The farmer dashboard's data, loaded together: their active listings,
+ * orders waiting for them, barter offers waiting for a reply and recent
+ * orders. Answering an offer takes it off the list.
  */
 export function useDashboard() {
   const auth = useContext(AuthContext);
   const user = auth?.user || null;
-  const currentUserId = getIdentifier(user);
+  const userId = getIdentifier(user) ? String(getIdentifier(user)) : null;
 
+  const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [listings, setListings] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [barterOffers, setBarterOffers] = useState([]);
-  const [activity, setActivity] = useState([]);
-  const [processingOfferId, setProcessingOfferId] = useState(null);
-  const [actionNotice, setActionNotice] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [updating, setUpdating] = useState(null);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!user) return;
+    if (!userId) return undefined;
+    let cancelled = false;
 
-      setLoading(true);
-      setError(null);
-      try {
-        const listingsRes = await listingsService.getListings({ limit: 100, ownerId: currentUserId, mine: true });
-        setListings(pickDashboardProducts(listingsRes, currentUserId));
-
-        const ordersRes = await ordersService.getMyOrders({ limit: 10 });
-        const recentOrders = toArray(ordersRes?.orders);
-        setOrders(recentOrders);
-
-        const barterRes = await barterService.getBarterRequests({ status: "PENDING" });
-        setBarterOffers(pickIncomingOffers(barterRes, currentUserId));
-
-        setActivity(buildRecentActivity(recentOrders));
-      } catch (err) {
+    Promise.all([
+      listingsService.getListings({ limit: DASHBOARD_PRODUCT_LIMIT, ownerId: userId, mine: true, status: "ACTIVE" }),
+      ordersService.getMyOrders({ status: "PENDING", limit: 1 }),
+      ordersService.getMyOrders({ limit: 5 }),
+      barterService.getBarterRequests({ status: "PENDING" }),
+    ])
+      .then(([listings, pendingOrders, recentOrders, barter]) => {
+        if (cancelled) return;
+        setData({
+          products: pickDashboardProducts(listings, userId),
+          activeListings: readTotal(listings, "listings"),
+          ordersToHandle: readTotal(pendingOrders, "orders"),
+          offers: pickWaitingOffers(barter, userId),
+          activity: buildRecentActivity(toArray(recentOrders?.orders)),
+        });
+        setError("");
+      })
+      .catch((err) => {
+        if (cancelled) return;
         logger.error("Failed to fetch dashboard data:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
+        setError(describeDashboardLoadError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, [userId, attempt]);
 
-    fetchDashboardData();
-  }, [user, currentUserId]);
+  const retry = () => {
+    setLoading(true);
+    setError("");
+    setAttempt((n) => n + 1);
+  };
 
-  const stats = buildDashboardStats({
-    productCount: listings.length,
-    orderCount: orders.length,
-    offerCount: barterOffers.length,
-  });
-
-  const answerOffer = async (id, action) => {
-    if (!id) return { success: false, error: "Invalid barter request." };
-    const { status, done, failed } = OFFER_ACTIONS[action];
-
-    setActionNotice(null);
-    setProcessingOfferId(id);
+  /** Accept or reject an offer; on success it leaves the list. */
+  const updateBarterStatus = async (id, status) => {
+    setUpdating(id);
     try {
-      await barterService.updateBarterStatus(id, { status });
-      setBarterOffers((prev) => prev.filter((o) => o.id !== id));
-      setActionNotice({ type: "success", message: done });
+      await barterService.updateBarterStatus(id, { status: status.toUpperCase() });
+      setData((prev) => ({ ...prev, offers: prev.offers.filter((offer) => offer.id !== id) }));
       return { success: true };
     } catch (err) {
-      logger.error(`${failed.replace(/\.$/, "")}:`, err);
-      const message = err.message || failed;
-      setError(message);
-      setActionNotice({ type: "error", message });
-      return { success: false, error: message };
+      logger.error("Failed to update barter offer:", err);
+      return { success: false, error: describeUpdateError(err) };
     } finally {
-      setProcessingOfferId(null);
+      setUpdating(null);
     }
   };
 
   return {
-    user: user || { name: "User", avatarUrl: null },
-    stats,
-    products: listings,
-    barterOffers,
-    newBarterCount: barterOffers.length,
-    processingOfferId,
-    actionNotice,
-    activity,
-    reviewOffer: (id) => answerOffer(id, "accept"),
-    declineOffer: (id) => answerOffer(id, "decline"),
-    clearActionNotice: () => setActionNotice(null),
+    user,
     loading,
     error,
+    retry,
+    stats: buildDashboardStats({
+      activeListings: data.activeListings,
+      ordersToHandle: data.ordersToHandle,
+      offersWaiting: data.offers.length,
+    }),
+    products: data.products,
+    offers: data.offers,
+    activity: data.activity,
+    updating,
+    updateBarterStatus,
   };
 }

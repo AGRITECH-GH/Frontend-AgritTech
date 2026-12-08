@@ -125,6 +125,14 @@ export const formatUnit = (unit) => {
   return UNIT_LABELS[String(unit).toUpperCase()] || String(unit).toLowerCase();
 };
 
+/** "20 crates", "1 crate", "5 kg"; just the number when the unit isn't known. */
+export const describeAmount = (quantity, unit) => {
+  const label = formatUnit(unit);
+  if (!label) return String(quantity);
+  const plural = Number(quantity) !== 1 && label !== "kg" ? "s" : "";
+  return `${quantity} ${label}${plural}`;
+};
+
 /** "GH₵12.50 / kg", or just the price when there is no unit. */
 export const describeListingPrice = (listing) => {
   const unit = formatUnit(listing?.unit);

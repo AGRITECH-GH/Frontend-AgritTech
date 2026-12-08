@@ -1,9 +1,12 @@
 import RequestAgentModal from "@/components/agent/RequestAgentModal";
 import { useAvailableAgents } from "@/hooks/useAvailableAgents";
 
-/** Asking for a field agent from the dashboard, starting in the farmer's region. */
+/**
+ * Asking for a field agent from the dashboard, starting in the farmer's
+ * region. Agents load only once the form is opened.
+ */
 export default function FarmerAgentRequest({ user, isOpen, onClose }) {
-  const agents = useAvailableAgents({ initialRegion: user?.region || "", limit: 6, enabled: true });
+  const agents = useAvailableAgents({ initialRegion: user?.region || "", limit: 6, enabled: isOpen });
 
   return (
     <RequestAgentModal
