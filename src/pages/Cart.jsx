@@ -13,7 +13,7 @@ import { useCart } from "@/hooks/useCart";
 import { useCartSelection } from "@/hooks/useCartSelection";
 import { useAuth } from "@/context/useAuth";
 import { useToast } from "@/context/useToast";
-import { getCartItemId, calculateSubtotal, calculateTax } from "@/lib/cartPricing";
+import { getCartItemId, calculateSubtotal } from "@/lib/cartPricing";
 import { logger } from "@/lib/logger";
 
 const CartPageLayout = ({ children }) => (
@@ -43,9 +43,8 @@ export default function Cart() {
   const selection = useCartSelection(items);
 
   const subtotal = calculateSubtotal(selection.selectedItems);
-  const tax = calculateTax(subtotal);
   const validatedTotal = Number(validationResult?.total);
-  const total = Number.isFinite(validatedTotal) ? validatedTotal : subtotal + tax;
+  const total = Number.isFinite(validatedTotal) ? validatedTotal : subtotal;
   const validationIssues = Array.isArray(validationResult?.issues) ? validationResult.issues : [];
 
   const handleValidateCart = async () => {
@@ -139,8 +138,8 @@ export default function Cart() {
 
         <PriceDetails
           selectedCount={selection.selectedItems.length}
+          uncheckedCount={items.length - selection.selectedItems.length}
           subtotal={subtotal}
-          tax={tax}
           total={total}
           issues={validationIssues}
           isValidated={Boolean(validationResult?.valid)}

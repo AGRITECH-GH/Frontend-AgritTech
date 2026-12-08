@@ -1,85 +1,111 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ordersService, paymentsService } from "@/lib";
+import { ordersService } from "@/lib";
+import { isEmailVerified } from "@/lib/userProfile";
 import {
   DEFAULT_PAYMENT_METHOD,
   buildOrderRequest,
+  describePlaceOrderError,
   forgetPendingPayment,
   isOnlinePayment,
   readOrderId,
-  rememberPendingPayment,
+  startOnlinePayment,
+  validateCheckoutDetails,
 } from "@/lib/checkout";
 
-const isEmailVerified = (user) =>
-  Boolean(user?.isEmailVerified || user?.emailVerified || user?.verified || user?.isVerified);
+const NO_ERROR = { message: "", issues: [] };
+
+const FIELD_ORDER = ["deliveryAddress", "notes"];
 
 /**
  * The checkout form: delivery details, payment method, and placing the
- * order. An online payment hands the buyer over to Paystack; otherwise the
- * new order opens.
+ * order. An online payment hands the buyer over to Paystack; otherwise, or
+ * when the payment can't start, the new order opens with a message.
  */
 export function usePlaceOrder(user) {
   const navigate = useNavigate();
   const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [notes, setNotes] = useState("");
+  const [deliveryAddress, setDeliveryAddressValue] = useState("");
+  const [notes, setNotesValue] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [isPlacing, setIsPlacing] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [error, setError] = useState(NO_ERROR);
 
-  const requiresOnlinePayment = isOnlinePayment(paymentMethod);
-  const needsVerifiedEmail = requiresOnlinePayment && !isEmailVerified(user);
+  const emailVerified = isEmailVerified(user);
+  const payingOnline = isOnlinePayment(paymentMethod);
 
-  const payOnline = async (orderId) => {
-    const payment = await paymentsService.initializePayment({ orderId });
-    if (!payment?.paymentUrl) {
-      throw new Error("Payment initialization failed.");
-    }
-    rememberPendingPayment({ orderId, reference: payment?.reference || "", method: paymentMethod });
-    window.location.assign(payment.paymentUrl);
+  const clearFieldError = (field) =>
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+
+  const setDeliveryAddress = (value) => {
+    setDeliveryAddressValue(value);
+    clearFieldError("deliveryAddress");
   };
+
+  const setNotes = (value) => {
+    setNotesValue(value);
+    clearFieldError("notes");
+  };
+
+  const openOrder = (orderId, notice) =>
+    navigate(orderId ? `/orders/${orderId}` : "/orders", { state: { paymentNotice: notice } });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!deliveryAddress.trim()) {
-      setErrorMsg("Delivery address is required.");
+    if (isPlacing || !emailVerified) return;
+
+    const problems = validateCheckoutDetails({ deliveryAddress, notes });
+    if (Object.keys(problems).length) {
+      setFieldErrors(problems);
+      const first = FIELD_ORDER.find((field) => problems[field]);
+      document.getElementById(`checkout-${first}`)?.focus();
       return;
     }
-    if (needsVerifiedEmail) {
-      setErrorMsg("Verify your email before paying online.");
-      return;
-    }
-    setErrorMsg("");
+
+    setError(NO_ERROR);
     setIsPlacing(true);
+    let orderId = "";
     try {
       const response = await ordersService.placeOrder(
         buildOrderRequest({ paymentMethod, deliveryAddress, notes }),
       );
-      const orderId = readOrderId(response);
-
-      if (requiresOnlinePayment && orderId) {
-        await payOnline(orderId);
-        return;
-      }
-
-      navigate(orderId ? `/orders/${orderId}` : "/orders");
+      orderId = readOrderId(response);
     } catch (err) {
-      forgetPendingPayment();
-      setErrorMsg(err?.message || "Failed to place order. Please try again.");
-    } finally {
+      setError(describePlaceOrderError(err));
       setIsPlacing(false);
+      return;
+    }
+
+    if (!payingOnline || !orderId) {
+      openOrder(orderId, { type: "success", message: "Your order was placed." });
+      return;
+    }
+
+    try {
+      await startOnlinePayment(orderId);
+      // The browser is leaving for Paystack; the button stays busy.
+    } catch {
+      forgetPendingPayment();
+      openOrder(orderId, {
+        type: "error",
+        message: "Your order was placed, but the payment couldn't start. Use Pay now on the order to try again.",
+      });
     }
   };
 
   return {
     paymentMethod,
     setPaymentMethod,
+    payingOnline,
     deliveryAddress,
     setDeliveryAddress,
     notes,
     setNotes,
+    fieldErrors,
     isPlacing,
-    errorMsg,
-    needsVerifiedEmail,
+    error,
+    dismissError: () => setError(NO_ERROR),
+    emailVerified,
     handleSubmit,
   };
 }

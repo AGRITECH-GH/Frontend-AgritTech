@@ -7,6 +7,7 @@ import { useOrderPaymentStatus } from "@/hooks/useOrderPaymentStatus";
 import { useForcedOpen } from "@/hooks/useForcedOpen";
 import DeliveredOrderLinks from "./DeliveredOrderLinks";
 import OrderDetailsInfo from "./OrderDetailsInfo";
+import PayNow from "./PayNow";
 import OrderItemsList from "./OrderItemsList";
 import OrderLifecycle from "./OrderLifecycle";
 import OrderStatusBadge from "./OrderStatusBadge";
@@ -23,7 +24,12 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
   const isBuyer = currentRole === "BUYER";
   const items = order.items ?? [];
   const detailsId = `order-details-${order.id}`;
-
+  const awaitingPayment =
+    isBuyer &&
+    showPaymentStatus &&
+    order.status !== "CANCELLED" &&
+    !paymentLoading &&
+    String(paymentStatus || order.paymentStatus || "").toUpperCase() !== "SUCCESS";
 
   return (
     <motion.div
@@ -94,6 +100,8 @@ export function OrderRow({ order, onUpdateStatus, currentRole, forceOpen = false
                 paymentStatus={paymentStatus}
                 paymentLoading={paymentLoading}
               />
+
+              {awaitingPayment && <PayNow orderId={order.id} />}
 
               <OrderItemsList items={items} />
 

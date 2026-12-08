@@ -20,6 +20,7 @@ vi.mock("@/lib", () => ({
     paymentsService: {
         verifyPayment: vi.fn(),
         getPaymentStatus: vi.fn(),
+        initializePayment: vi.fn(),
     },
 }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
@@ -79,7 +80,7 @@ const serve = (orders) => async ({ status, page = 1, limit = 20 } = {}) => {
     };
 };
 
-const renderOrders = async ({ role = "BUYER", path = "/orders", orders = ALL } = {}) => {
+const renderOrders = async ({ role = "BUYER", path = "/orders", orders = ALL, state } = {}) => {
     useAuth.mockReturnValue({ user: { id: role === "FARMER" ? "f1" : "b1", role } });
     ordersService.getMyOrders.mockImplementation(serve(orders));
     ordersService.getOrderById.mockImplementation(async (id) => {
@@ -88,7 +89,7 @@ const renderOrders = async ({ role = "BUYER", path = "/orders", orders = ALL } =
         return { order: found };
     });
     render(
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={[state ? { pathname: path, state } : path]}>
             <Routes>
                 <Route path="/orders" element={<Orders />} />
                 <Route path="/orders/:id" element={<Orders />} />
@@ -246,6 +247,57 @@ describe("Orders page for buyers", () => {
 
         await user.click(screen.getByRole("button", { name: "Dismiss payment message" }));
         expect(screen.queryByText("Your payment went through.")).not.toBeInTheDocument();
+    });
+
+    test("shows the message checkout left when it opened the new order, once", async () => {
+        const user = await renderOrders({
+            path: "/orders/ord-aaaa1111",
+            state: { paymentNotice: { type: "success", message: "Your order was placed." } },
+        });
+        expect(await screen.findByRole("status")).toHaveTextContent("Your order was placed.");
+        await user.click(screen.getByRole("button", { name: "Dismiss payment message" }));
+        expect(screen.queryByText("Your order was placed.")).not.toBeInTheDocument();
+    });
+
+    test("offers to pay for an online order that isn't paid yet", async () => {
+        const UNPAID = order("ord-ffff6666", { paymentMethod: "PAY_ONLINE" });
+        paymentsService.getPaymentStatus.mockResolvedValue({ payment: { status: "PENDING" } });
+        paymentsService.initializePayment.mockResolvedValue({ paymentUrl: "https://pay.test/xyz", reference: "ref-9" });
+        const assign = vi.fn();
+        vi.stubGlobal("location", { ...window.location, assign });
+        try {
+            const user = await renderOrders({ orders: [UNPAID] });
+            const details = await openCard(user, "FFFF6666");
+            expect(await within(details).findByText("This order isn't paid yet.")).toBeInTheDocument();
+            await user.click(within(details).getByRole("button", { name: "Pay now" }));
+            await waitFor(() => expect(assign).toHaveBeenCalledWith("https://pay.test/xyz"));
+            expect(paymentsService.initializePayment).toHaveBeenCalledWith({ orderId: "ord-ffff6666" });
+            expect(sessionStorage.getItem("pendingPaymentOrderId")).toBe("ord-ffff6666");
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    test("says why a payment couldn't start, and doesn't offer to pay a paid order", async () => {
+        const UNPAID = order("ord-ffff6666", { paymentMethod: "PAY_ONLINE" });
+        paymentsService.getPaymentStatus.mockImplementation(async (id) => ({
+            payment: { status: id === "ord-ffff6666" ? "FAILED" : "SUCCESS" },
+        }));
+        paymentsService.initializePayment.mockRejectedValue(apiError("This order has already been paid", 400));
+        const user = await renderOrders({ orders: [UNPAID, DELIVERED] });
+        const details = await openCard(user, "FFFF6666");
+        await user.click(await within(details).findByRole("button", { name: "Pay now" }));
+        expect(await within(details).findByRole("alert")).toHaveTextContent("This order has already been paid");
+
+        const paid = await openCard(user, "CCCC3333");
+        await within(paid).findByText("success");
+        expect(within(paid).queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
+    });
+
+    test("doesn't offer to pay for a cash order", async () => {
+        const user = await renderOrders();
+        const details = await openCard(user, "AAAA1111");
+        expect(within(details).queryByRole("button", { name: "Pay now" })).not.toBeInTheDocument();
     });
 
     test("treats a payment checked before as paid", async () => {

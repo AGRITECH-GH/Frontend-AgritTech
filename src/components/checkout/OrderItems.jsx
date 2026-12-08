@@ -7,20 +7,16 @@ const itemKey = (item, index) => {
 };
 
 const OrderItems = ({ items }) => (
-  <div className="rounded-3xl border border-border/60 bg-white p-5 shadow-sm">
-    <h2 className="mb-3 text-base font-semibold text-foreground">
-      Order Items ({items.length})
+  <section aria-labelledby="checkout-items-title" className="rounded-3xl border border-border/60 bg-white p-5 shadow-sm">
+    <h2 id="checkout-items-title" className="mb-3 text-base font-semibold text-foreground">
+      Your order ({items.length} {items.length === 1 ? "item" : "items"})
     </h2>
-    {items.length === 0 ? (
-      <p className="text-sm text-muted">Your cart is empty.</p>
-    ) : (
-      <div className="space-y-3">
-        {items.map((item, index) => (
-          <OrderItemRow key={itemKey(item, index)} item={item} />
-        ))}
-      </div>
-    )}
-  </div>
+    <ul className="space-y-3">
+      {items.map((item, index) => (
+        <OrderItemRow key={itemKey(item, index)} item={item} />
+      ))}
+    </ul>
+  </section>
 );
 
 export default OrderItems;

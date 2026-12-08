@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { CheckCircle2, ArrowRight } from "lucide-react";
+import { CheckCircle2, ArrowRight, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { transition } from "@/motionConfig";
-import { CART_TAX_RATE, formatCartCurrency } from "@/lib/cartPricing";
-
-const TAX_LABEL = `Tax (${CART_TAX_RATE * 100}%)`;
+import { formatCartCurrency } from "@/lib/cartPricing";
 
 const PriceRow = ({ label, value }) => (
   <div className="flex justify-between text-sm">
@@ -16,8 +14,8 @@ const PriceRow = ({ label, value }) => (
 
 const PriceDetails = ({
   selectedCount,
+  uncheckedCount = 0,
   subtotal,
-  tax,
   total,
   issues,
   isValidated,
@@ -37,13 +35,22 @@ const PriceDetails = ({
       <div className="space-y-3 border-b border-border/60 pb-4">
         <PriceRow label="Selected Items" value={selectedCount} />
         <PriceRow label="Subtotal" value={formatCartCurrency(subtotal)} />
-        <PriceRow label={TAX_LABEL} value={formatCartCurrency(tax)} />
       </div>
 
       <div className="flex justify-between py-4">
         <span className="font-semibold text-foreground">Total Amount</span>
         <span className="text-lg font-bold text-primary">{formatCartCurrency(total)}</span>
       </div>
+
+      {uncheckedCount > 0 && (
+        <p className="mb-3 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <Info aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span>
+            Checkout orders every item in your cart, ticked or not. Remove the{" "}
+            {uncheckedCount === 1 ? "item" : `${uncheckedCount} items`} you don't want before you continue.
+          </span>
+        </p>
+      )}
 
       {issues.length > 0 && (
         <div className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">

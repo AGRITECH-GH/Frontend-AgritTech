@@ -35,6 +35,7 @@ describe("item and seller wording", () => {
   test("adds units to quantities when there are any", () => {
     expect(describeItemQuantity({ quantity: 5, unit: "KG", unitPrice: 12.5 })).toBe("5 kg × GH₵12.50 / kg");
     expect(describeItemQuantity({ quantity: 2, unit: "", unitPrice: 3 })).toBe("2 × GH₵3.00");
+    expect(describeItemQuantity({ quantity: 2, unit: "BAG", unitPrice: 50 })).toBe("2 bags × GH₵50.00 / bag");
   });
 
   test("names each seller once", () => {

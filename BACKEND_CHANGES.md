@@ -203,9 +203,23 @@ says how, so the workaround can be removed once the backend is fixed.
   the barter form closes and the page says the proposal was sent without its
   photos, so nobody resubmits and sends it twice.
 
+### 17. Unpaid online orders keep their stock
+
+- **Where:** `createOrder` in `src/controllers/orderController.js` and
+  `initializePayment` in `src/controllers/paymentController.js`
+- **Problem:** placing an order takes the stock and empties the cart before
+  any payment starts. When the buyer never pays (Paystack won't start, they
+  close the page, or the payment fails), the order stays PENDING with the
+  stock taken, and nothing ever releases it.
+- **Change:** cancel online orders that have no successful payment after a
+  set time (for example 24 hours) and put their stock back, or take the stock
+  only once the payment succeeds.
+- **Frontend today:** when the payment can't start, checkout opens the new
+  order and says so; unpaid online orders have a **Pay now** button.
+
 ## Missing features
 
-### 17. Sorting the listings
+### 18. Sorting the listings
 
 - **Where:** `getAllListings` in `src/controllers/listingController.js`
 - **Problem:** results are always ordered newest first (`createdAt desc`), so
@@ -216,7 +230,7 @@ says how, so the workaround can be removed once the backend is fixed.
   one page. Once the backend sorts, send `sort` (it is already in the
   marketplace's address) and drop that label.
 
-### 18. Ordering only the cart items the buyer ticked
+### 19. Ordering only the cart items the buyer ticked
 
 - **Where:** `validateCart` in `src/controllers/cartController.js` and
   `createOrder` in `src/controllers/orderController.js`
@@ -224,8 +238,11 @@ says how, so the workaround can be removed once the backend is fixed.
   items, but cannot leave them out of the order.
 - **Change:** accept an optional list of cart item ids in both. When it is
   present, validate and order only those items, and leave the rest in the cart.
+- **Frontend today:** when items are unticked, the cart page warns that
+  checkout orders every item and asks the buyer to remove the ones they don't
+  want. Checkout lists the whole cart.
 
-### 19. Commission and payouts for field agents
+### 20. Commission and payouts for field agents
 
 - **Where:** `src/routes/agentRoutes.js`
 - **Problem:** there is no endpoint for an agent's earned commission or payouts,
@@ -234,14 +251,14 @@ says how, so the workaround can be removed once the backend is fixed.
   commission and payout history. This first needs a decision on how commission
   is worked out from the orders of the farmers they manage.
 
-### 20. Inventory value over time
+### 21. Inventory value over time
 
 - **Problem:** the farmer's inventory value has no history, so the Inventory
   page can't show a trend (the "+2.5%" it used to show was made up).
 - **Change (optional):** store periodic snapshots of each farmer's inventory
   value, and expose them for the trend.
 
-### 21. Telling drafts apart from paused listings
+### 22. Telling drafts apart from paused listings
 
 - **Where:** the `ListingStatus` enum in `prisma/schema.prisma`
 - **Problem:** saving a draft and pausing a published listing both store
@@ -249,7 +266,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change (optional):** add a `DRAFT` status if "never published" and
   "taken down for now" should be shown differently.
 
-### 22. Admins can only see active listings
+### 23. Admins can only see active listings
 
 - **Where:** `src/routes/adminRoutes.js` (no listings endpoint today)
 - **Problem:** the admin listings page has to use the public
@@ -264,7 +281,7 @@ says how, so the workaround can be removed once the backend is fixed.
   one. Once the endpoint exists, add a status filter and column and rename the
   page "All Listings".
 
-### 23. Admins can't moderate listings
+### 24. Admins can't moderate listings
 
 - **Where:** `src/routes/adminRoutes.js`, `src/routes/listingRoutes.js`
 - **Problem:** only the seller (FARMER or AGENT) can update or delete a
@@ -272,7 +289,7 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Change:** add admin actions to pause and to remove a listing, ideally with
   a reason that is recorded and sent to the seller.
 
-### 24. Realtime messages in the browser
+### 25. Realtime messages in the browser
 
 - **Where:** `src/config/pusher.js`; the frontend's `pusher-js` is installed
   but unused
@@ -284,7 +301,7 @@ says how, so the workaround can be removed once the backend is fixed.
   their own `private-user-<id>` channel only. The frontend can then subscribe
   and drop the polling.
 
-### 25. Barter proposals leave out the items' details
+### 26. Barter proposals leave out the items' details
 
 - **Where:** `getMyBarterRequests` in `src/controllers/barterController.js`
 - **Problem:** both listings come back with only `id` and `title`, and the
@@ -299,6 +316,17 @@ says how, so the workaround can be removed once the backend is fixed.
 
 ## Product decisions with a backend side
 
+- **Tax.** Nothing in the backend charges tax: orders and Paystack use the
+  items' total. The cart and checkout pages used to add 5% that was never
+  charged; they now show the real total. If tax applies, it has to be added to
+  `createOrder` and `validateCart` first.
+- **Delivery.** Nothing in the backend prices or arranges delivery. Checkout
+  no longer says delivery is free; it says delivery is arranged with the
+  farmer and isn't in the total.
+- **A verified email for every order.** `requireVerified` guards
+  `POST /api/orders`, so cash-on-delivery orders need a verified email too,
+  not only online payments. Checkout now says so before the buyer fills in
+  the form. Decide whether cash orders should need it.
 - **Escrow.** Nothing in the backend holds funds or goods for a barter. The
   barter page's banner claiming "digital escrow", verified users and trade
   statistics has been removed; bring it back only if escrow is built.

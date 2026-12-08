@@ -1,8 +1,6 @@
 // Accessors and price maths for cart items, shared by the cart page and
 // useCart. An item may carry its listing nested or be the listing itself.
 
-export const CART_TAX_RATE = 0.05;
-
 export const getCartItemListing = (item) => item?.listing || item || {};
 
 export const getCartItemId = (item) => {
@@ -28,6 +26,6 @@ export const getCartItemTotal = (item) =>
 export const calculateSubtotal = (items) =>
   items.reduce((sum, item) => sum + getCartItemTotal(item), 0);
 
-export const calculateTax = (subtotal) => subtotal * CART_TAX_RATE;
-
-export const formatCartCurrency = (amount) => `GH₵${amount.toFixed(2)}`;
+/** "GH₵1,250.00". */
+export const formatCartCurrency = (amount) =>
+  `GH₵${Number(amount || 0).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

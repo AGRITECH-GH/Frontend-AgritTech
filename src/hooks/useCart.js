@@ -7,16 +7,13 @@ import {
   clearGuestCart,
 } from "@/lib";
 import { useAuth } from "@/context/useAuth";
-import { calculateSubtotal, calculateTax } from "@/lib/cartPricing";
+import { calculateSubtotal } from "@/lib/cartPricing";
 
 const buildGuestValidation = (items = []) => {
-  const subtotal = calculateSubtotal(items);
-  const total = subtotal + calculateTax(subtotal);
-
   return {
     valid: true,
     issues: [],
-    total,
+    total: calculateSubtotal(items),
   };
 };
 

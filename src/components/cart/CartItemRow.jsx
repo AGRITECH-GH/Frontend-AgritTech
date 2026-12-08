@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ShoppingCart, Trash2, Plus, Minus, Truck } from "lucide-react";
+import { ShoppingCart, Trash2, Plus, Minus } from "lucide-react";
 import { transition } from "@/motionConfig";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import {
@@ -59,13 +59,9 @@ const CartItemRow = ({
               <h3 className="truncate text-sm font-semibold text-foreground sm:text-base">
                 {productName || "Product"}
               </h3>
-              <p className="mt-1 text-xs text-muted">
-                {listing?.category ? `${listing.category} • ` : ""}
-                <span className="inline-flex items-center gap-1">
-                  <Truck className="h-3 w-3" />
-                  Express delivery
-                </span>
-              </p>
+              {listing?.seller?.fullName && (
+                <p className="mt-1 text-xs text-muted">From {listing.seller.fullName}</p>
+              )}
             </div>
             <button
               type="button"

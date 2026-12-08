@@ -264,7 +264,7 @@ describe("Barter Proposals page: acting on a proposal", () => {
         const card = within(await cardFor("Kwame Ofori"));
         await user.click(card.getByRole("button", { name: "Message Kwame Ofori" }));
         expect(chatService.getOrCreateConversation).toHaveBeenCalledWith("kwame", "t-b4");
-        expect(screen.getByTestId("location")).toHaveTextContent("/messages/conv-7");
+        await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/messages/conv-7"));
     });
 
     test("offers a new proposal for the same listing after one is rejected", async () => {

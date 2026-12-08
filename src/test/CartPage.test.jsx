@@ -15,7 +15,11 @@ vi.mock("@/context/useToast", () => ({ useToast: () => ({ error: vi.fn(), succes
 vi.mock("@/components/Navbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
 
-const MAIZE = { listingId: "l1", quantity: 2, listing: { id: "l1", title: "Maize", pricePerUnit: 50 } };
+const MAIZE = {
+    listingId: "l1",
+    quantity: 2,
+    listing: { id: "l1", title: "Maize", pricePerUnit: 50, seller: { id: "s1", fullName: "Kofi Boateng" } },
+};
 const RICE = { listingId: "l2", quantity: 1, listing: { id: "l2", title: "Rice", pricePerUnit: 80 } };
 
 const fakeCart = (overrides = {}) => ({
@@ -54,8 +58,12 @@ describe("Cart page", () => {
         expect(screen.getByText("Your cart is empty")).toBeInTheDocument();
     });
 
-    test("lists each item with its line total", () => {
+    test("lists each item with its line total and farmer, without made-up delivery or steps", () => {
         renderCart();
+
+        expect(screen.getByText("From Kofi Boateng")).toBeInTheDocument();
+        expect(screen.queryByText("Express delivery")).not.toBeInTheDocument();
+        expect(screen.queryByText("2. Address")).not.toBeInTheDocument();
 
         expect(screen.getByText("Maize")).toBeInTheDocument();
         expect(screen.getByText("GH₵100.00")).toBeInTheDocument();
@@ -68,7 +76,16 @@ describe("Cart page", () => {
 
         expect(screen.getByText("2/2 items selected")).toBeInTheDocument();
         expect(priceDetail("Subtotal")).toBe("GH₵180.00");
-        expect(priceDetail("Tax (5%)")).toBe("GH₵9.00");
+        expect(screen.queryByText(/Tax/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Checkout orders every item/)).not.toBeInTheDocument();
+    });
+
+    test("warns that checkout orders unticked items too", async () => {
+        renderCart();
+
+        await userEvent.click(screen.getByLabelText("Select Rice"));
+
+        expect(screen.getByText(/Checkout orders every item in your cart, ticked or not\. Remove the item you don't want/)).toBeInTheDocument();
     });
 
     test("unselecting an item removes it from the subtotal", async () => {

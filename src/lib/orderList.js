@@ -82,11 +82,13 @@ export const isPaymentVerified = (response) =>
   String(response?.status || response?.payment?.status || "").toUpperCase() === "SUCCESS" ||
   /already verified/i.test(response?.message || "");
 
-/** "5 kg × GH₵12.50 / kg", or without units when the item has none. */
+/** "5 kg × GH₵12.50 / kg" or "2 bags × GH₵50.00 / bag"; without units when the item has none. */
 export const describeItemQuantity = (item) => {
   const unit = formatUnit(item.unit);
   const price = formatCurrency(item.unitPrice);
-  return unit ? `${item.quantity} ${unit} × ${price} / ${unit}` : `${item.quantity} × ${price}`;
+  if (!unit) return `${item.quantity} × ${price}`;
+  const plural = item.quantity !== 1 && unit !== "kg" ? "s" : "";
+  return `${item.quantity} ${unit}${plural} × ${price} / ${unit}`;
 };
 
 /** Every seller in the order, once each: "Kofi Farmer, Esi Agro". */

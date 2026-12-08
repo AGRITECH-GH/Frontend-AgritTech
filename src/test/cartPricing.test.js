@@ -2,12 +2,11 @@
  * Tests for cart item accessors and price calculations.
  */
 import {
-    CART_TAX_RATE,
     getCartItemId,
     getCartItemPrice,
     getCartItemQuantity,
     calculateSubtotal,
-    calculateTax,
+    formatCartCurrency,
 } from "@/lib/cartPricing";
 
 describe("cart item accessors", () => {
@@ -50,8 +49,8 @@ describe("cart totals", () => {
         expect(calculateSubtotal([])).toBe(0);
     });
 
-    test("calculateTax applies the cart tax rate", () => {
-        expect(CART_TAX_RATE).toBe(0.05);
-        expect(calculateTax(180)).toBeCloseTo(9);
+    test("formatCartCurrency groups thousands", () => {
+        expect(formatCartCurrency(1250)).toBe("GH₵1,250.00");
+        expect(formatCartCurrency(9.5)).toBe("GH₵9.50");
     });
 });

@@ -1,47 +1,93 @@
 import { motion } from "framer-motion";
-import { FileText, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { transition } from "@/motionConfig";
+import { COUNTER_FROM, DELIVERY_ADDRESS_MAX_LENGTH, NOTES_MAX_LENGTH } from "@/lib/checkout";
 
 const FIELD_CLASS =
-  "w-full rounded-xl border border-border bg-[#f8faf4] text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus:border-primary";
+  "mt-1 w-full rounded-xl border bg-[#f8faf4] px-3 py-2.5 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus:border-primary";
 
-const DeliveryDetails = ({ deliveryAddress, onDeliveryAddressChange, notes, onNotesChange }) => (
+const CharacterCount = ({ id, length, max }) =>
+  length >= max * COUNTER_FROM ? (
+    <p id={id} className={`mt-1 text-right text-xs ${length >= max ? "text-red-600" : "text-muted"}`}>
+      {length.toLocaleString("en-GB")} / {max.toLocaleString("en-GB")}
+    </p>
+  ) : null;
+
+/** A labelled textarea with its error and, near the limit, a character count. */
+const TextField = ({ name, label, hint, value, onChange, error, max, rows, ...props }) => {
+  const id = `checkout-${name}`;
+  const errorId = `${id}-error`;
+  const countId = `${id}-count`;
+  const hintId = `${id}-hint`;
+  const showCount = value.length >= max * COUNTER_FROM;
+  const describedBy = [hint && hintId, error && errorId, showCount && countId].filter(Boolean).join(" ");
+
+  return (
+    <div>
+      <label htmlFor={id} className="block text-sm font-medium text-foreground">
+        {label}
+      </label>
+      {hint && (
+        <p id={hintId} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={max}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy || undefined}
+        className={`${FIELD_CLASS} ${error ? "border-red-400" : "border-border"}`}
+        {...props}
+      />
+      {error && (
+        <p id={errorId} className="mt-1 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
+      <CharacterCount id={countId} length={value.length} max={max} />
+    </div>
+  );
+};
+
+const DeliveryDetails = ({ deliveryAddress, onDeliveryAddressChange, notes, onNotesChange, errors }) => (
   <motion.div
     initial={{ opacity: 0, y: 16 }}
     animate={{ opacity: 1, y: 0 }}
     transition={transition}
-    className="rounded-3xl border border-border/60 bg-white p-5 shadow-sm sm:p-6"
+    className="space-y-4 rounded-3xl border border-border/60 bg-white p-5 shadow-sm sm:p-6"
   >
-    <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-foreground">
-      <MapPin className="h-4 w-4 text-primary" />
-      Delivery Address
+    <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+      <MapPin aria-hidden="true" className="h-4 w-4 text-primary" />
+      Delivery
     </h2>
 
-    <label className="block text-sm text-muted">
-      Full address
-      <textarea
-        rows={3}
-        value={deliveryAddress}
-        onChange={(e) => onDeliveryAddressChange(e.target.value)}
-        placeholder="e.g. 12 Nkrumah Ave, Accra, Ghana"
-        required
-        className={`mt-1 ${FIELD_CLASS} px-3 py-2.5`}
-      />
-    </label>
+    <TextField
+      name="deliveryAddress"
+      label="Delivery address"
+      hint="Include the town and a landmark the farmer can find."
+      rows={3}
+      value={deliveryAddress}
+      onChange={onDeliveryAddressChange}
+      error={errors.deliveryAddress}
+      max={DELIVERY_ADDRESS_MAX_LENGTH}
+      placeholder="e.g. 12 Nkrumah Ave, Accra, near the post office"
+      autoComplete="street-address"
+    />
 
-    <label className="mt-3 block text-sm text-muted">
-      Notes (optional)
-      <div className="relative mt-1">
-        <FileText className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted" />
-        <textarea
-          rows={2}
-          value={notes}
-          onChange={(e) => onNotesChange(e.target.value)}
-          placeholder="e.g. Please call before delivery"
-          className={`${FIELD_CLASS} py-2.5 pl-10 pr-3`}
-        />
-      </div>
-    </label>
+    <TextField
+      name="notes"
+      label="Notes for the farmer (optional)"
+      rows={2}
+      value={notes}
+      onChange={onNotesChange}
+      error={errors.notes}
+      max={NOTES_MAX_LENGTH}
+      placeholder="e.g. Please call before delivery"
+    />
   </motion.div>
 );
 
