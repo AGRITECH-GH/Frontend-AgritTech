@@ -1,256 +1,37 @@
-import { useMemo, useRef, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Sprout } from "lucide-react";
-import logo from "@/assets/logo.svg";
-import signInBg from "@/assets/SignIn.webp";
-import { transition } from "@/motionConfig";
-import { useAuth } from "@/context/useAuth";
+import { useLocation } from "react-router-dom";
 import { authService } from "@/lib";
 import { Alert } from "@/components/ui/Alert";
-import { logger } from "@/lib/logger";
-import GoogleIcon from "@/components/auth/GoogleIcon";
-import { getSafeRedirect } from "@/lib/authRedirect";
-
-/* ─── Animation variants ─── */
-const formVariants = {
-  hidden: { opacity: 0, y: 28 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { ...transition, staggerChildren: 0.07 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 14 },
-  visible: { opacity: 1, y: 0, transition },
-};
-
-const Spinner = () => (
-  <svg
-    className="animate-spin h-4 w-4 text-white"
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-  >
-    <circle
-      className="opacity-25"
-      cx="12"
-      cy="12"
-      r="10"
-      stroke="currentColor"
-      strokeWidth="4"
-    />
-    <path
-      className="opacity-75"
-      fill="currentColor"
-      d="M4 12a8 8 0 018-8v8H4z"
-    />
-  </svg>
-);
+import { getSignUpPath } from "@/lib/authRedirect";
+import { describeOAuthError } from "@/lib/loginForm";
+import { useLoginForm } from "@/hooks/useLoginForm";
+import LoginImagePanel from "@/components/auth/login/LoginImagePanel";
+import MobileBrandBar from "@/components/auth/login/MobileBrandBar";
+import LoginSuccess from "@/components/auth/login/LoginSuccess";
+import EmailField from "@/components/auth/login/EmailField";
+import LoginPasswordField from "@/components/auth/login/LoginPasswordField";
+import SignInButton from "@/components/auth/login/SignInButton";
+import GoogleSignIn from "@/components/auth/login/GoogleSignIn";
+import LoginFooter from "@/components/auth/login/LoginFooter";
+import { formVariants, itemVariants } from "@/components/auth/login/loginStyles";
 
 export default function Login() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
-  const [showPassword, setShowPassword] = useState(false);
-  const [form, setForm] = useState({ email: "", password: "" });
-  const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const redirectTimerRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
-
-  const redirectPath = getSafeRedirect(location.search);
-  const oauthErrorCode =
-    new URLSearchParams(location.search).get("error") || "";
-  const oauthErrorMessage = useMemo(() => {
-    if (oauthErrorCode === "oauth_email_conflict") {
-      return "This email is already registered with password login. Use email/password for this account.";
-    }
-
-    if (oauthErrorCode === "google_failed") {
-      return "Google sign-in failed. Please try again.";
-    }
-
-    return "";
-  }, [oauthErrorCode]);
-  const signUpPath = redirectPath
-    ? `/signup?redirect=${encodeURIComponent(redirectPath)}`
-    : "/signup";
-
-  const handleGoogleAuth = () => {
-    authService.signInWithGoogle();
-  };
-
-  /* ── Validation ── */
-  const validate = () => {
-    const e = {};
-    if (!form.email.trim()) e.email = "Email address is required.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email))
-      e.email = "Enter a valid email address.";
-    if (!form.password) e.password = "Password is required.";
-    return e;
-  };
-
-  const handleChange = (field) => (ev) => {
-    setForm((prev) => ({ ...prev, [field]: ev.target.value }));
-    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const newErrors = validate();
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-    setErrors({});
-    setLoading(true);
-    try {
-      const response = await login(form.email, form.password);
-      setSuccess(true);
-
-      // Route based on role
-      const { role } = response.user;
-      redirectTimerRef.current = setTimeout(() => {
-        if (role === "AGENT" || role === "FARMER") {
-          authService
-            .getRoleSetupStatus()
-            .then((status) => {
-              if (!status?.roleSetupComplete) {
-                navigate("/complete-role-setup");
-                return;
-              }
-
-              if (role === "AGENT") navigate("/agent/dashboard");
-              else navigate("/farmer/dashboard");
-            })
-            .catch((err) => {
-              // RoleSetupRequired re-checks on the dashboard route.
-              logger.warn("Could not check role setup status:", err);
-              if (role === "AGENT") navigate("/agent/dashboard");
-              else navigate("/farmer/dashboard");
-            });
-          return;
-        }
-
-        if (redirectPath && role === "BUYER") {
-          navigate(redirectPath, { replace: true });
-          return;
-        }
-        if (role === "ADMIN") navigate("/admin/dashboard");
-        else if (role === "BUYER") navigate("/marketplace");
-        else navigate("/marketplace");
-      }, 800);
-    } catch (err) {
-      setErrors({
-        password:
-          err.message || "Sign-in failed. Please check your credentials.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+  const login = useLoginForm();
+  const oauthErrorMessage = describeOAuthError(location.search);
 
   return (
     <div className="min-h-screen flex">
-      {/* ════════════════════════════════════
-          Left — image panel
-      ════════════════════════════════════ */}
-      <div
-        className="hidden lg:flex lg:w-1/2 relative flex-col justify-end p-10"
-        style={{
-          backgroundImage: `url(${signInBg})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        {/* Dark overlay */}
-        <div className="absolute inset-0 bg-black/45" />
+      <LoginImagePanel />
 
-        {/* Brand + tagline */}
-        <div className="relative z-10">
-          <Link to="/" className="flex items-center gap-2 mb-6">
-            <img
-              src={logo}
-              alt="FarmBridge logo"
-              className="h-7 w-7 shrink-0"
-            />
-            <span className="text-white font-semibold text-lg tracking-tight">
-              FarmBridge
-            </span>
-          </Link>
-
-          <h2 className="text-white font-bold text-4xl leading-[1.15] mb-4">
-            Design your future
-            <br />
-            with speed and
-            <br />
-            precision.
-          </h2>
-
-          <p className="text-white/70 text-sm leading-relaxed">
-            Connecting farmers and buyers directly
-            <br />
-            through trust and transparency.
-          </p>
-        </div>
-      </div>
-
-      {/* ════════════════════════════════════
-          Right — form panel
-      ════════════════════════════════════ */}
       <div className="flex-1 flex flex-col bg-white">
-        {/* Minimal top bar — logo visible on mobile only */}
-        <header className="flex items-center px-4 pb-2 pt-5 sm:px-8 sm:pt-6 lg:hidden">
-          <Link to="/" className="flex items-center gap-2">
-            <img
-              src={logo}
-              alt="FarmBridge logo"
-              className="h-6 w-6 shrink-0"
-            />
-            <span className="font-semibold text-gray-900 text-base">
-              FarmBridge
-            </span>
-          </Link>
-        </header>
+        <MobileBrandBar />
 
-        {/* Center the form vertically */}
         <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
           <AnimatePresence mode="wait">
-            {success ? (
-              /* ── Success state ── */
-              <motion.div
-                key="success"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={transition}
-                className="w-full max-w-sm text-center"
-              >
-                <div className="flex justify-center mb-5">
-                  <span className="bg-green-100 text-green-500 rounded-full p-4">
-                    <Sprout size={32} />
-                  </span>
-                </div>
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                  Welcome back!
-                </h2>
-                <p className="text-gray-500 text-sm mb-7">
-                  You&apos;ve successfully signed in.
-                </p>
-                <Link
-                  to="/"
-                  onClick={() => clearTimeout(redirectTimerRef.current)}
-                  className="inline-flex w-full items-center justify-center gap-2 py-3.5 rounded-full bg-green-500 hover:bg-green-600 transition-colors text-white font-bold text-sm"
-                >
-                  Go to Home <ArrowRight size={16} />
-                </Link>
-              </motion.div>
+            {login.success ? (
+              <LoginSuccess onGoHome={login.cancelRedirect} />
             ) : (
-              /* ── Login form ── */
               <motion.div
                 key="form"
                 variants={formVariants}
@@ -258,7 +39,6 @@ export default function Login() {
                 animate="visible"
                 className="w-full max-w-sm"
               >
-                {/* Heading */}
                 <motion.div variants={itemVariants} className="mb-7">
                   <h1 className="text-[1.75rem] font-bold text-gray-900 mb-1.5 leading-tight">
                     Welcome back
@@ -268,173 +48,26 @@ export default function Login() {
                   </p>
                 </motion.div>
 
-                <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                <form onSubmit={login.submit} noValidate className="space-y-4">
                   <div role="alert" aria-live="polite">
-                    {oauthErrorMessage && (
-                      <Alert type="error">{oauthErrorMessage}</Alert>
-                    )}
+                    {oauthErrorMessage && <Alert type="error">{oauthErrorMessage}</Alert>}
                   </div>
 
-                  {/* ── Email ── */}
-                  <motion.div variants={itemVariants}>
-                    <label htmlFor="login-email" className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Email Address
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                        <Mail size={16} />
-                      </span>
-                      <input
-                        id="login-email"
-                        type="email"
-                        value={form.email}
-                        onChange={handleChange("email")}
-                        placeholder="name@company.com"
-                        autoComplete="email"
-                        spellCheck={false}
-                        className={[
-                          "w-full pl-10 pr-4 py-3 rounded-2xl border text-sm bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400 focus-visible:ring-offset-1 transition-colors placeholder:text-gray-400",
-                          errors.email
-                            ? "border-red-400 focus:border-red-500 bg-red-50"
-                            : "border-gray-200 focus:border-green-400",
-                        ].join(" ")}
-                      />
-                    </div>
-                    {errors.email && (
-                      <p role="alert" className="text-xs text-red-500 mt-1.5">
-                        {errors.email}
-                      </p>
-                    )}
-                  </motion.div>
-
-                  {/* ── Password ── */}
-                  <motion.div variants={itemVariants}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label htmlFor="login-password" className="text-sm font-medium text-gray-700">
-                        Password
-                      </label>
-                      <Link
-                        to="/forgot-password"
-                        className="text-xs font-semibold text-green-500 hover:text-green-600 hover:underline transition-colors"
-                      >
-                        Forgot password?
-                      </Link>
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                        <Lock size={16} />
-                      </span>
-                      <input
-                        id="login-password"
-                        type={showPassword ? "text" : "password"}
-                        value={form.password}
-                        onChange={handleChange("password")}
-                        placeholder="••••••••"
-                        autoComplete="current-password"
-                        spellCheck={false}
-                        className={[
-                          "w-full pl-10 pr-10 py-3 rounded-2xl border text-sm bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-400 focus-visible:ring-offset-1 transition-colors placeholder:text-gray-400",
-                          errors.password
-                            ? "border-red-400 focus:border-red-500 bg-red-50"
-                            : "border-gray-200 focus:border-green-400",
-                        ].join(" ")}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                        aria-label={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                      >
-                        {showPassword ? (
-                          <EyeOff size={16} />
-                        ) : (
-                          <Eye size={16} />
-                        )}
-                      </button>
-                    </div>
-                    {errors.password && (
-                      <p role="alert" className="text-xs text-red-500 mt-1.5">
-                        {errors.password}
-                      </p>
-                    )}
-                  </motion.div>
-
-                  {/* ── Sign In ── */}
-                  <motion.button
-                    variants={itemVariants}
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3.5 rounded-full bg-green-500 hover:bg-green-600 active:bg-green-700 disabled:opacity-70 transition-colors text-white font-bold text-sm flex items-center justify-center gap-2"
-                  >
-                    {loading ? (
-                      <>
-                        <Spinner />
-                        Signing in…
-                      </>
-                    ) : (
-                      <>
-                        Sign In
-                        <ArrowRight size={16} strokeWidth={2.5} />
-                      </>
-                    )}
-                  </motion.button>
+                  <EmailField
+                    value={login.form.email}
+                    error={login.errors.email}
+                    onValueChange={(value) => login.setField("email", value)}
+                  />
+                  <LoginPasswordField
+                    value={login.form.password}
+                    error={login.errors.password}
+                    onValueChange={(value) => login.setField("password", value)}
+                  />
+                  <SignInButton loading={login.loading} />
                 </form>
 
-                {/* ── Divider ── */}
-                <motion.div
-                  variants={itemVariants}
-                  className="flex items-center gap-3 my-5"
-                >
-                  <span className="flex-1 h-px bg-gray-200" />
-                  <span className="text-xs text-gray-400">
-                    or continue with
-                  </span>
-                  <span className="flex-1 h-px bg-gray-200" />
-                </motion.div>
-
-                <motion.button
-                  variants={itemVariants}
-                  type="button"
-                  onClick={handleGoogleAuth}
-                  className="mb-5 flex w-full items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-50"
-                >
-                  <GoogleIcon />
-                  Continue with Google
-                </motion.button>
-
-                {/* ── Sign up link ── */}
-                <motion.p
-                  variants={itemVariants}
-                  className="text-center text-sm text-gray-500 mt-6"
-                >
-                  Don&apos;t have an account?{" "}
-                  <Link
-                    to={signUpPath}
-                    className="text-green-500 font-bold hover:text-green-600 hover:underline transition-colors"
-                  >
-                    Sign Up
-                  </Link>
-                </motion.p>
-
-                {/* ── Footer links ── */}
-                <motion.div
-                  variants={itemVariants}
-                  className="flex items-center justify-center gap-5 mt-8"
-                >
-                  {["Privacy Policy", "Terms of Service", "Support"].map(
-                    (item) => (
-                      <a
-                        key={item}
-                        href="#"
-                        className="text-xs text-gray-400 hover:underline"
-                      >
-                        {item}
-                      </a>
-                    ),
-                  )}
-                </motion.div>
+                <GoogleSignIn onClick={() => authService.signInWithGoogle()} />
+                <LoginFooter signUpPath={getSignUpPath(login.redirectPath)} />
               </motion.div>
             )}
           </AnimatePresence>
