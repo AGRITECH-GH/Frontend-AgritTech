@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { itemVariants } from "./loginStyles";
 
-/** "Don't have an account? Sign Up", then the small print links. */
+/** "Don't have an account? Sign Up", then where to get help. */
 export default function LoginFooter({ signUpPath }) {
   return (
     <>
@@ -19,20 +19,12 @@ export default function LoginFooter({ signUpPath }) {
         </Link>
       </motion.p>
 
-      <motion.div
-        variants={itemVariants}
-        className="flex items-center justify-center gap-5 mt-8"
-      >
-        {["Privacy Policy", "Terms of Service", "Support"].map((item) => (
-          <a
-            key={item}
-            href="#"
-            className="text-xs text-gray-400 hover:underline"
-          >
-            {item}
-          </a>
-        ))}
-      </motion.div>
+      <motion.p variants={itemVariants} className="mt-8 text-center text-xs text-gray-400">
+        Trouble signing in?{" "}
+        <Link to="/support" className="hover:underline">
+          Get support
+        </Link>
+      </motion.p>
     </>
   );
 }

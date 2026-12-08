@@ -82,12 +82,51 @@ describe("Login page", () => {
         expect(screen.queryByText("Enter a valid email address.")).not.toBeInTheDocument();
     });
 
-    test("shows why signing in failed", async () => {
+    test("explains a wrong email or password above the form, without blaming either field", async () => {
         login.mockRejectedValue(Object.assign(new Error("Invalid email or password"), { status: 401 }));
         const user = renderLogin();
         await fillAndSubmit(user);
-        expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
-        expect(login).toHaveBeenCalledWith("ama@example.test", "secret123");
+        expect(await screen.findByText("That email and password don't match. Check them, or reset your password.")).toBeInTheDocument();
+        expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "false");
+        expect(login).toHaveBeenCalledWith("ama@example.test", "secret123", false);
+
+        await user.type(screen.getByLabelText("Password"), "!");
+        expect(screen.queryByText(/don't match/)).not.toBeInTheDocument();
+    });
+
+    test("passes on what the server says about a disabled account or too many tries", async () => {
+        login.mockRejectedValue(Object.assign(new Error("Your account has been disabled. Contact support."), { status: 403 }));
+        const user = renderLogin();
+        await fillAndSubmit(user);
+        expect(await screen.findByText("Your account has been disabled. Contact support.")).toBeInTheDocument();
+    });
+
+    test("says when FarmBridge can't be reached", async () => {
+        login.mockRejectedValue(new TypeError("Failed to fetch"));
+        const user = renderLogin();
+        await fillAndSubmit(user);
+        expect(await screen.findByText("We couldn't reach FarmBridge. Check your connection and try again.")).toBeInTheDocument();
+        expect(screen.queryByText("Failed to fetch")).not.toBeInTheDocument();
+    });
+
+    test("ignores spaces around the email and can keep the user signed in", async () => {
+        signedInAs("BUYER");
+        const user = renderLogin();
+        await user.type(screen.getByLabelText("Email Address"), "  ama@example.test ");
+        await user.type(screen.getByLabelText("Password"), "secret123");
+        await user.click(screen.getByRole("checkbox", { name: "Keep me signed in for 30 days" }));
+        await user.click(screen.getByRole("button", { name: /sign in/i }));
+        await waitFor(() => expect(login).toHaveBeenCalledWith("ama@example.test", "secret123", true));
+    });
+
+    test("marks the first field with a problem and moves to it", async () => {
+        const user = renderLogin();
+        await user.type(screen.getByLabelText("Password"), "secret123");
+        await user.click(screen.getByRole("button", { name: /sign in/i }));
+        const email = screen.getByLabelText("Email Address");
+        expect(email).toHaveFocus();
+        expect(email).toHaveAttribute("aria-invalid", "true");
+        expect(email).toHaveAccessibleDescription("Email address is required.");
     });
 
     test("says it is signing in while waiting", async () => {
@@ -105,12 +144,36 @@ describe("Login page", () => {
         expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
     });
 
-    test("welcomes a buyer and takes them to the marketplace", async () => {
+    test("takes a buyer straight to the marketplace", async () => {
         signedInAs("BUYER");
         const user = renderLogin();
         await fillAndSubmit(user);
-        expect(await screen.findByRole("heading", { name: "Welcome back!" })).toBeInTheDocument();
         await expectToLandOn("/marketplace");
+        expect(screen.queryByRole("heading", { name: "Welcome back!" })).not.toBeInTheDocument();
+    });
+
+    test("keeps the button busy and Google off until the next page opens", async () => {
+        signedInAs("FARMER");
+        authService.getRoleSetupStatus.mockReturnValue(new Promise(() => {}));
+        const user = renderLogin();
+        await fillAndSubmit(user);
+        await waitFor(() => expect(authService.getRoleSetupStatus).toHaveBeenCalled());
+        expect(screen.getByRole("button", { name: /signing in/i })).toBeDisabled();
+        expect(screen.getByRole("button", { name: /continue with google/i })).toBeDisabled();
+    });
+
+    test("returns any role to the page that sent them here", async () => {
+        signedInAs("FARMER");
+        const user = renderLogin("/login?redirect=%2Ffarmer%2Finventory");
+        await fillAndSubmit(user);
+        await expectToLandOn("/farmer/inventory");
+    });
+
+    test("sends someone already signed in on without showing the form", async () => {
+        useAuth.mockReturnValue({ login, user: { id: "u1", role: "ADMIN" } });
+        renderLogin();
+        await expectToLandOn("/admin/dashboard");
+        expect(screen.queryByRole("heading", { name: "Welcome back" })).not.toBeInTheDocument();
     });
 
     test("returns a buyer to the page that sent them here", async () => {
@@ -172,6 +235,18 @@ describe("Login page", () => {
     test("explains a failed Google sign-in", () => {
         renderLogin("/login?error=google_failed");
         expect(screen.getByText("Google sign-in failed. Please try again.")).toBeInTheDocument();
+    });
+
+    test("explains a Google sign-in problem it has no wording for", () => {
+        renderLogin("/login?error=something_new");
+        expect(screen.getByText("Google sign-in failed. Please try again.")).toBeInTheDocument();
+    });
+
+    test("links to support, and not to pages that don't exist", () => {
+        renderLogin();
+        expect(screen.getByRole("link", { name: "Get support" })).toHaveAttribute("href", "/support");
+        expect(screen.queryByRole("link", { name: /privacy/i })).not.toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /terms/i })).not.toBeInTheDocument();
     });
 
     test("signs in with Google", async () => {

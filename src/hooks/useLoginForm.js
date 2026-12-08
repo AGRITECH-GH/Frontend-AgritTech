@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
@@ -12,11 +12,11 @@ import {
   validateLogin,
 } from "@/lib/loginForm";
 
-const REDIRECT_DELAY_MS = 800;
+const FIELD_IDS = { email: "login-email", password: "login-password" };
 
 /**
- * The log-in form's state and submission. After signing in it shows the
- * welcome screen briefly, then sends the user on.
+ * The log-in form's state and submission. Once signed in, the user goes
+ * straight on; the button keeps saying "Signing in…" until they do.
  */
 export function useLoginForm() {
   const { login } = useAuth();
@@ -26,64 +26,58 @@ export function useLoginForm() {
 
   const [form, setForm] = useState(EMPTY_LOGIN_FORM);
   const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const redirectTimerRef = useRef(null);
-
-  useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
+  // Set once this form signs the user in, so the page doesn't also treat
+  // them as someone who arrived already signed in.
+  const [signedIn, setSignedIn] = useState(false);
 
   const setField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setFormError("");
   };
 
   const goTo = ({ path, replace }) => navigate(path, replace ? { replace: true } : undefined);
 
-  const sendOn = (role) => {
+  const sendOn = async (role) => {
     if (!needsRoleSetupCheck(role)) {
       goTo(getLoginDestination({ role, redirectPath }));
       return;
     }
-    authService
-      .getRoleSetupStatus()
-      .then((status) =>
-        goTo(getLoginDestination({ role, redirectPath, roleSetupComplete: Boolean(status?.roleSetupComplete) })),
-      )
-      .catch((err) => {
-        // RoleSetupRequired re-checks on the dashboard route.
-        logger.warn("Could not check role setup status:", err);
-        goTo(getLoginDestination({ role, redirectPath }));
-      });
+    try {
+      const status = await authService.getRoleSetupStatus();
+      goTo(getLoginDestination({ role, redirectPath, roleSetupComplete: Boolean(status?.roleSetupComplete) }));
+    } catch (err) {
+      // RoleSetupRequired re-checks on the dashboard routes.
+      logger.warn("Could not check role setup status:", err);
+      goTo(getLoginDestination({ role, redirectPath }));
+    }
   };
 
   const submit = async (event) => {
     event.preventDefault();
     const problems = validateLogin(form);
-    if (Object.keys(problems).length > 0) {
+    const firstProblem = Object.keys(FIELD_IDS).find((field) => problems[field]);
+    if (firstProblem) {
       setErrors(problems);
+      document.getElementById(FIELD_IDS[firstProblem])?.focus();
       return;
     }
     setErrors({});
+    setFormError("");
     setLoading(true);
+    let response;
     try {
-      const response = await login(form.email, form.password);
-      setSuccess(true);
-      redirectTimerRef.current = setTimeout(() => sendOn(response.user.role), REDIRECT_DELAY_MS);
+      response = await login(form.email.trim(), form.password, form.rememberMe);
     } catch (err) {
-      setErrors({ password: describeLoginError(err) });
-    } finally {
+      setFormError(describeLoginError(err));
       setLoading(false);
+      return;
     }
+    setSignedIn(true);
+    await sendOn(response?.user?.role);
   };
 
-  return {
-    form,
-    errors,
-    loading,
-    success,
-    redirectPath,
-    setField,
-    submit,
-    cancelRedirect: () => clearTimeout(redirectTimerRef.current),
-  };
+  return { form, errors, formError, loading, signedIn, redirectPath, setField, submit };
 }

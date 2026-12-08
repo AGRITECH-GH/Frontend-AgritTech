@@ -13,7 +13,7 @@ export default function LoginImagePanel() {
         backgroundPosition: "center",
       }}
     >
-      <div className="absolute inset-0 bg-black/45" />
+      <div aria-hidden="true" className="absolute inset-0 bg-black/45" />
 
       <div className="relative z-10">
         <Link to="/" className="flex items-center gap-2 mb-6">
@@ -28,11 +28,11 @@ export default function LoginImagePanel() {
         </Link>
 
         <h2 className="text-white font-bold text-4xl leading-[1.15] mb-4">
-          Design your future
+          Fresh produce,
           <br />
-          with speed and
+          straight from
           <br />
-          precision.
+          Ghana&apos;s farmers.
         </h2>
 
         <p className="text-white/70 text-sm leading-relaxed">

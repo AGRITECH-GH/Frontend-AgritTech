@@ -12,7 +12,7 @@ export default function EmailField({ value, error, onValueChange }) {
       </label>
       <div className="relative">
         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-          <Mail size={16} />
+          <Mail aria-hidden="true" size={16} />
         </span>
         <input
           id="login-email"
@@ -22,10 +22,12 @@ export default function EmailField({ value, error, onValueChange }) {
           placeholder="name@company.com"
           autoComplete="email"
           spellCheck={false}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "login-email-error" : undefined}
           className={loginInputClassName(error, "pl-10 pr-4")}
         />
       </div>
-      <FieldError message={error} />
+      <FieldError id="login-email-error" message={error} />
     </motion.div>
   );
 }

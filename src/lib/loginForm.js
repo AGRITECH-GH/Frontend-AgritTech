@@ -1,17 +1,18 @@
 /**
- * The log-in form: its checks, the Google sign-in errors the backend sends
- * back in the address, and where each role goes after signing in.
+ * The log-in form: its checks, the errors it can show, and where each role
+ * goes after signing in.
  */
 
-export const EMPTY_LOGIN_FORM = { email: "", password: "" };
+export const EMPTY_LOGIN_FORM = { email: "", password: "", rememberMe: false };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** The form's problems, keyed by field; empty when it can be sent. */
+/** The form's problems, keyed by field; empty when it can be sent. Spaces around the email don't count. */
 export const validateLogin = (form) => {
   const errors = {};
-  if (!form.email.trim()) errors.email = "Email address is required.";
-  else if (!EMAIL_PATTERN.test(form.email)) errors.email = "Enter a valid email address.";
+  const email = form.email.trim();
+  if (!email) errors.email = "Email address is required.";
+  else if (!EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address.";
   if (!form.password) errors.password = "Password is required.";
   return errors;
 };
@@ -22,25 +23,42 @@ const OAUTH_ERRORS = {
   google_failed: "Google sign-in failed. Please try again.",
 };
 
-/** What a Google sign-in ?error= code means, or "" for none. */
-export const describeOAuthError = (search) =>
-  OAUTH_ERRORS[new URLSearchParams(search).get("error") || ""] || "";
-
-export const describeLoginError = (err) => err?.message || "Sign-in failed. Please check your credentials.";
-
-/** Farmers and agents must finish role setup before their dashboard. */
-export const needsRoleSetupCheck = (role) => role === "AGENT" || role === "FARMER";
+/** What a Google sign-in ?error= code means; any code we don't know gets the general message. */
+export const describeOAuthError = (search) => {
+  const code = new URLSearchParams(search).get("error");
+  if (!code) return "";
+  return OAUTH_ERRORS[code] || OAUTH_ERRORS.google_failed;
+};
 
 /**
- * Where to go after signing in. Only buyers follow ?redirect=, since it
- * comes from buyer pages such as the cart and checkout.
+ * What to say when signing in fails. Shown above the form: a wrong email
+ * and a wrong password look the same to the server, so neither field is
+ * singled out.
+ */
+export const describeLoginError = (err) => {
+  const status = err?.status;
+  if (!status) return "We couldn't reach FarmBridge. Check your connection and try again.";
+  if (status === 401) return "That email and password don't match. Check them, or reset your password.";
+  if (status >= 500) return "Something went wrong on our side. Please try again in a moment.";
+  return err?.message || "We couldn't sign you in. Please try again.";
+};
+
+/** Farmers and agents must finish role setup before anything else. */
+export const needsRoleSetupCheck = (role) => role === "AGENT" || role === "FARMER";
+
+const HOME_AFTER_LOGIN = {
+  ADMIN: "/admin/dashboard",
+  AGENT: "/agent/dashboard",
+  FARMER: "/farmer/dashboard",
+};
+
+/**
+ * Where to go after signing in: role setup if it isn't finished, else the
+ * page that sent the user here, else their home. A page their role can't
+ * open sends them home from there.
  */
 export const getLoginDestination = ({ role, redirectPath, roleSetupComplete = true }) => {
-  if (needsRoleSetupCheck(role)) {
-    if (!roleSetupComplete) return { path: "/complete-role-setup" };
-    return { path: role === "AGENT" ? "/agent/dashboard" : "/farmer/dashboard" };
-  }
-  if (redirectPath && role === "BUYER") return { path: redirectPath, replace: true };
-  if (role === "ADMIN") return { path: "/admin/dashboard" };
-  return { path: "/marketplace" };
+  if (needsRoleSetupCheck(role) && !roleSetupComplete) return { path: "/complete-role-setup" };
+  if (redirectPath) return { path: redirectPath, replace: true };
+  return { path: HOME_AFTER_LOGIN[role] || "/marketplace", replace: true };
 };

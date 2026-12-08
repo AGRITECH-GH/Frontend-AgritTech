@@ -24,7 +24,7 @@ export default function LoginPasswordField({ value, error, onValueChange }) {
       </div>
       <div className="relative">
         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-          <Lock size={16} />
+          <Lock aria-hidden="true" size={16} />
         </span>
         <input
           id="login-password"
@@ -34,6 +34,8 @@ export default function LoginPasswordField({ value, error, onValueChange }) {
           placeholder="••••••••"
           autoComplete="current-password"
           spellCheck={false}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "login-password-error" : undefined}
           className={loginInputClassName(error, "pl-10 pr-10")}
         />
         <button
@@ -45,7 +47,7 @@ export default function LoginPasswordField({ value, error, onValueChange }) {
           {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
-      <FieldError message={error} />
+      <FieldError id="login-password-error" message={error} />
     </motion.div>
   );
 }

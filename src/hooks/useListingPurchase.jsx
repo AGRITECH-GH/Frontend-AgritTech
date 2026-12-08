@@ -4,6 +4,7 @@ import { addGuestCartItem, cartService } from "@/lib";
 import * as chatService from "@/lib/chatService";
 import { useToast } from "@/context/useToast";
 import { logger } from "@/lib/logger";
+import { getLoginPath } from "@/lib/authRedirect";
 import { describeQuantityProblem, getQuantityLimits } from "@/lib/listingDetails";
 
 /**
@@ -60,7 +61,7 @@ export const useListingPurchase = ({ id, listing, user, navigate }) => {
 
   const contactSeller = async () => {
     if (!user) {
-      navigate("/login");
+      navigate(getLoginPath(`/marketplace/${id}`));
       return;
     }
     if (!listing?.seller?.id) return;

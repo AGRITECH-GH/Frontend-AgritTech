@@ -18,6 +18,7 @@ import { useAuth } from "@/context/useAuth";
 import { cartService, getGuestCartCount } from "@/lib";
 import VerificationBanner from "@/components/VerificationBanner";
 import { logger } from "@/lib/logger";
+import { getLoginPathFrom } from "@/lib/authRedirect";
 
 const navItems = [
   { label: "Solutions", id: "solutions" },
@@ -317,7 +318,7 @@ const Navbar = ({ minimal = false }) => {
                 <Button
                   size="sm"
                   className="rounded-full bg-green-500 text-white hover:bg-green-600"
-                  onClick={() => navigate("/login")}
+                  onClick={() => navigate(getLoginPathFrom(location))}
                 >
                   Sign In
                 </Button>
@@ -376,7 +377,7 @@ const Navbar = ({ minimal = false }) => {
               variant="ghost"
               size="sm"
               className="text-base text-foreground transition-colors hover:text-primary"
-              onClick={() => navigate("/login")}
+              onClick={() => navigate(getLoginPathFrom(location))}
             >
               Login
             </Button>
@@ -430,7 +431,7 @@ const Navbar = ({ minimal = false }) => {
                 variant="ghost"
                 size="sm"
                 className="flex-1 text-muted hover:text-foreground"
-                onClick={() => navigate("/login")}
+                onClick={() => navigate(getLoginPathFrom(location))}
               >
                 Login
               </Button>
