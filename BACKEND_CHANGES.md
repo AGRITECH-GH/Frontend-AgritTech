@@ -391,3 +391,10 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Reviewing listings before they go live.** Nothing reviews a listing before
   it is published. The marketplace no longer calls listings "verified". If they
   should be reviewed, that needs a review state and an admin queue.
+- **Agents choosing farmers' passwords.** `registerFarmerAsAgent` takes a
+  password from the agent and creates the farmer's account with it, already
+  marked as verified. The agent knows the password for good, and nothing
+  makes the farmer change it. The form now lets the agent show the password
+  to pass it on and tells them to share it. Decide whether agents should
+  send an invite link instead, or whether the farmer must set a new password
+  on first sign-in.

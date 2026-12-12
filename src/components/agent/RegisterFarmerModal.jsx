@@ -1,103 +1,157 @@
-import { X } from "lucide-react";
+import { useId } from "react";
 import DocumentField from "@/components/agent/registerFarmer/DocumentField";
 import FormActions from "@/components/agent/registerFarmer/FormActions";
 import FormField from "@/components/agent/registerFarmer/FormField";
-import RegionSelect from "@/components/agent/registerFarmer/RegionSelect";
-import TextInput from "@/components/agent/registerFarmer/TextInput";
+import PasswordInput from "@/components/agent/registerFarmer/PasswordInput";
+import { inputClass } from "@/components/agent/registerFarmer/fieldStyles";
+import ModalDialog from "@/components/ui/ModalDialog";
 import { useFarmerRegistration } from "@/hooks/useFarmerRegistration";
-import { KYC_DOCUMENTS } from "@/lib/farmerRegistration";
+import { GHANA_REGIONS } from "@/lib/ghanaRegions";
+import { KYC_DOCUMENTS, PASSWORD_HINT } from "@/lib/farmerRegistration";
 
-const [NATIONAL_ID, FARM_REGISTRATION, BUSINESS_CERTIFICATE] = KYC_DOCUMENTS;
+/**
+ * An agent registering a farmer they work with. Mount it only while open:
+ * closing it throws away what was typed, password and documents included.
+ */
+const RegisterFarmerModal = ({ onClose, onSubmit, isSubmitting }) => {
+  const baseId = useId();
+  const idFor = (field) => `${baseId}-${field}`;
+  const form = useFarmerRegistration({
+    onSubmit,
+    onInvalid: (field) => document.getElementById(idFor(field))?.focus(),
+  });
+  const { values, errors, change, leave } = form;
 
-const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
-  const form = useFarmerRegistration({ onSubmit, onClose });
-  const { values, errors, change } = form;
-
-  if (!isOpen) return null;
-
-  const documentField = (document) => (
-    <DocumentField document={document} file={values[document.field]} error={errors[document.field]} onChange={change} />
-  );
+  // The props every text-like control shares, for one field.
+  const textProps = (field) => ({
+    value: values[field],
+    onChange: (e) => change(field, e.target.value),
+    onBlur: () => leave(field),
+  });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-      <div className="absolute inset-0" onClick={form.close} aria-hidden="true" />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="register-farmer-title"
-        className="relative z-[101] w-full max-w-xl rounded-2xl border border-border/60 bg-white p-5 shadow-xl sm:p-6"
+    <ModalDialog
+      id={idFor("dialog")}
+      title="Register a farmer"
+      description="Create an account for a farmer you work with. An admin will check their documents."
+      size="lg"
+      onDismiss={isSubmitting ? undefined : onClose}
+    >
+      <form
+        onSubmit={form.submit}
+        noValidate
+        autoComplete="off"
+        className="mt-5 space-y-4"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="register-farmer-title" className="text-lg font-bold text-foreground">
-              Register New Farmer
-            </h2>
-            <p className="mt-1 text-sm text-muted">Add a farmer and assign their region.</p>
-          </div>
-          <button
-            type="button"
-            onClick={form.close}
-            className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
-            aria-label="Close modal"
+        <FormField
+          id={idFor("fullName")}
+          label="Full name"
+          hint="As it appears on their ID."
+          error={errors.fullName}
+        >
+          {(field) => (
+            <input
+              {...field}
+              {...textProps("fullName")}
+              type="text"
+              autoComplete="off"
+              className={inputClass(errors.fullName)}
+            />
+          )}
+        </FormField>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField id={idFor("email")} label="Email" error={errors.email}>
+            {(field) => (
+              <input
+                {...field}
+                {...textProps("email")}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                className={inputClass(errors.email)}
+              />
+            )}
+          </FormField>
+          <FormField
+            id={idFor("password")}
+            label="Password"
+            hint={PASSWORD_HINT}
+            error={errors.password}
           >
-            <X className="h-4 w-4" />
-          </button>
+            {(field) => (
+              <PasswordInput
+                {...field}
+                {...textProps("password")}
+                invalid={Boolean(errors.password)}
+              />
+            )}
+          </FormField>
         </div>
 
-        <form onSubmit={form.submit} className="space-y-4">
-          <FormField id="fullName" label="Full Name" error={errors.fullName}>
-            <TextInput id="fullName" value={values.fullName} onChange={change} placeholder="e.g. Kwame Nkrumah" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField id={idFor("region")} label="Region" error={errors.region}>
+            {(field) => (
+              <select
+                {...field}
+                {...textProps("region")}
+                className={inputClass(errors.region)}
+              >
+                <option value="">Choose a region</option>
+                {GHANA_REGIONS.map((region) => (
+                  <option key={region} value={region}>
+                    {region}
+                  </option>
+                ))}
+              </select>
+            )}
           </FormField>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="email" label="Email" error={errors.email}>
-              <TextInput id="email" type="email" value={values.email} onChange={change} placeholder="farmer@example.com" />
-            </FormField>
-            <FormField id="password" label="Password" error={errors.password}>
-              <TextInput
-                id="password"
-                type="password"
-                value={values.password}
-                onChange={change}
-                placeholder="At least 8 characters"
-              />
-            </FormField>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField id="region" label="Region" error={errors.region}>
-              <RegionSelect value={values.region} onChange={change} />
-            </FormField>
-            <FormField id="phoneNumber" label="Phone Number" error={errors.phoneNumber}>
-              <TextInput
-                id="phoneNumber"
+          <FormField
+            id={idFor("phoneNumber")}
+            label="Phone number"
+            error={errors.phoneNumber}
+          >
+            {(field) => (
+              <input
+                {...field}
+                {...textProps("phoneNumber")}
                 type="tel"
-                value={values.phoneNumber}
-                onChange={change}
-                placeholder="e.g. +233 20 123 4567"
+                autoComplete="off"
+                placeholder="020 123 4567"
+                className={inputClass(errors.phoneNumber)}
               />
-            </FormField>
-          </div>
+            )}
+          </FormField>
+        </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {documentField(NATIONAL_ID)}
-            {documentField(FARM_REGISTRATION)}
-          </div>
+        <fieldset className="space-y-4">
+          <legend className="mb-2 text-sm font-semibold text-foreground">
+            Their documents
+          </legend>
+          {KYC_DOCUMENTS.map((doc) => (
+            <DocumentField
+              key={doc.field}
+              id={idFor(doc.field)}
+              document={doc}
+              file={values[doc.field]}
+              error={errors[doc.field]}
+              onChoose={form.chooseDocument}
+            />
+          ))}
+        </fieldset>
 
-          {documentField(BUSINESS_CERTIFICATE)}
+        {form.submitError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {form.submitError}
+          </p>
+        )}
 
-          {form.submitError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {form.submitError}
-            </div>
-          )}
-
-          <FormActions canSubmit={form.isComplete} isSubmitting={isSubmitting} onCancel={form.close} />
-        </form>
-      </div>
-    </div>
+        <FormActions isSubmitting={isSubmitting} onCancel={onClose} />
+      </form>
+    </ModalDialog>
   );
 };
 
