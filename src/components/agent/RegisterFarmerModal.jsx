@@ -1,127 +1,27 @@
-import { useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { GHANA_REGIONS } from "@/lib/ghanaRegions";
+import DocumentField from "@/components/agent/registerFarmer/DocumentField";
+import FormActions from "@/components/agent/registerFarmer/FormActions";
+import FormField from "@/components/agent/registerFarmer/FormField";
+import RegionSelect from "@/components/agent/registerFarmer/RegionSelect";
+import TextInput from "@/components/agent/registerFarmer/TextInput";
+import { useFarmerRegistration } from "@/hooks/useFarmerRegistration";
+import { KYC_DOCUMENTS } from "@/lib/farmerRegistration";
 
-
-const INITIAL_FORM = {
-  fullName: "",
-  email: "",
-  password: "",
-  region: "",
-  phoneNumber: "",
-  nationalIdImage: null,
-  farmRegistrationImage: null,
-  businessCertificateImage: null,
-};
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const phonePattern = /^\+?[0-9\s()-]{7,20}$/;
+const [NATIONAL_ID, FARM_REGISTRATION, BUSINESS_CERTIFICATE] = KYC_DOCUMENTS;
 
 const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
-  const [formData, setFormData] = useState(INITIAL_FORM);
-  const [errors, setErrors] = useState({});
-  const [submitError, setSubmitError] = useState("");
-
-  const handleClose = () => {
-    setErrors({});
-    setSubmitError("");
-    onClose();
-  };
-
-  const isValid = useMemo(
-    () =>
-      formData.fullName.trim() &&
-      emailPattern.test(formData.email.trim()) &&
-      formData.password.length >= 8 &&
-      formData.region &&
-      phonePattern.test(formData.phoneNumber.trim()) &&
-      formData.nationalIdImage &&
-      formData.farmRegistrationImage &&
-      formData.businessCertificateImage,
-    [formData],
-  );
-
-  const validate = () => {
-    const nextErrors = {};
-
-    if (!formData.fullName.trim()) {
-      nextErrors.fullName = "Full name is required.";
-    }
-
-    if (!emailPattern.test(formData.email.trim())) {
-      nextErrors.email = "Enter a valid email address.";
-    }
-
-    if (formData.password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters.";
-    }
-
-    if (!formData.region) {
-      nextErrors.region = "Please select a region.";
-    }
-
-    if (!phonePattern.test(formData.phoneNumber.trim())) {
-      nextErrors.phoneNumber = "Enter a valid phone number.";
-    }
-
-    if (!formData.nationalIdImage) {
-      nextErrors.nationalIdImage = "National ID image is required.";
-    }
-
-    if (!formData.farmRegistrationImage) {
-      nextErrors.farmRegistrationImage = "Farm registration image is required.";
-    }
-
-    if (!formData.businessCertificateImage) {
-      nextErrors.businessCertificateImage =
-        "Business certificate image is required.";
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: "" }));
-    }
-    if (submitError) {
-      setSubmitError("");
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    const payload = new FormData();
-    payload.append("fullName", formData.fullName.trim());
-    payload.append("email", formData.email.trim());
-    payload.append("password", formData.password);
-    payload.append("region", formData.region);
-    payload.append("phoneNumber", formData.phoneNumber.trim());
-    payload.append("nationalId", formData.nationalIdImage);
-    payload.append("farmRegistration", formData.farmRegistrationImage);
-    payload.append("businessCertificate", formData.businessCertificateImage);
-
-    const result = await onSubmit(payload);
-
-    if (result?.success) {
-      setFormData(INITIAL_FORM);
-      return;
-    }
-
-    setSubmitError(
-      result?.message || "Unable to register farmer. Please try again.",
-    );
-  };
+  const form = useFarmerRegistration({ onSubmit, onClose });
+  const { values, errors, change } = form;
 
   if (!isOpen) return null;
 
+  const documentField = (document) => (
+    <DocumentField document={document} file={values[document.field]} error={errors[document.field]} onChange={change} />
+  );
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-      <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
+      <div className="absolute inset-0" onClick={form.close} aria-hidden="true" />
 
       <div
         role="dialog"
@@ -131,19 +31,14 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h2
-              id="register-farmer-title"
-              className="text-lg font-bold text-foreground"
-            >
+            <h2 id="register-farmer-title" className="text-lg font-bold text-foreground">
               Register New Farmer
             </h2>
-            <p className="mt-1 text-sm text-muted">
-              Add a farmer and assign their region.
-            </p>
+            <p className="mt-1 text-sm text-muted">Add a farmer and assign their region.</p>
           </div>
           <button
             type="button"
-            onClick={handleClose}
+            onClick={form.close}
             className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
             aria-label="Close modal"
           >
@@ -151,233 +46,55 @@ const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="fullName"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-            >
-              Full Name
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              value={formData.fullName}
-              onChange={(e) => handleChange("fullName", e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              placeholder="e.g. Kwame Nkrumah"
-            />
-            {errors.fullName && (
-              <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
-            )}
-          </div>
+        <form onSubmit={form.submit} className="space-y-4">
+          <FormField id="fullName" label="Full Name" error={errors.fullName}>
+            <TextInput id="fullName" value={values.fullName} onChange={change} placeholder="e.g. Kwame Nkrumah" />
+          </FormField>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleChange("email", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                placeholder="farmer@example.com"
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-red-600">{errors.email}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Password
-              </label>
-              <input
+            <FormField id="email" label="Email" error={errors.email}>
+              <TextInput id="email" type="email" value={values.email} onChange={change} placeholder="farmer@example.com" />
+            </FormField>
+            <FormField id="password" label="Password" error={errors.password}>
+              <TextInput
                 id="password"
                 type="password"
-                value={formData.password}
-                onChange={(e) => handleChange("password", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                value={values.password}
+                onChange={change}
                 placeholder="At least 8 characters"
               />
-              {errors.password && (
-                <p className="mt-1 text-xs text-red-600">{errors.password}</p>
-              )}
-            </div>
+            </FormField>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="region"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Region
-              </label>
-              <select
-                id="region"
-                value={formData.region}
-                onChange={(e) => handleChange("region", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              >
-                <option value="">Select a region</option>
-                {GHANA_REGIONS.map((region) => (
-                  <option key={region} value={region}>
-                    {region}
-                  </option>
-                ))}
-              </select>
-              {errors.region && (
-                <p className="mt-1 text-xs text-red-600">{errors.region}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="phoneNumber"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Phone Number
-              </label>
-              <input
+            <FormField id="region" label="Region" error={errors.region}>
+              <RegionSelect value={values.region} onChange={change} />
+            </FormField>
+            <FormField id="phoneNumber" label="Phone Number" error={errors.phoneNumber}>
+              <TextInput
                 id="phoneNumber"
                 type="tel"
-                value={formData.phoneNumber}
-                onChange={(e) => handleChange("phoneNumber", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                value={values.phoneNumber}
+                onChange={change}
                 placeholder="e.g. +233 20 123 4567"
               />
-              {errors.phoneNumber && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.phoneNumber}
-                </p>
-              )}
-            </div>
+            </FormField>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="nationalIdImage"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                National ID Image
-              </label>
-              <input
-                id="nationalIdImage"
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => {
-                  handleChange("nationalIdImage", e.target.files?.[0] || null);
-                }}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-              {formData.nationalIdImage && (
-                <p className="mt-1 text-xs text-green-600">
-                  ✓ {formData.nationalIdImage.name}
-                </p>
-              )}
-              {errors.nationalIdImage && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.nationalIdImage}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="farmRegistrationImage"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Farm Registration Image
-              </label>
-              <input
-                id="farmRegistrationImage"
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => {
-                  handleChange(
-                    "farmRegistrationImage",
-                    e.target.files?.[0] || null,
-                  );
-                }}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-              {formData.farmRegistrationImage && (
-                <p className="mt-1 text-xs text-green-600">
-                  ✓ {formData.farmRegistrationImage.name}
-                </p>
-              )}
-              {errors.farmRegistrationImage && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.farmRegistrationImage}
-                </p>
-              )}
-            </div>
+            {documentField(NATIONAL_ID)}
+            {documentField(FARM_REGISTRATION)}
           </div>
 
-          <div>
-            <label
-              htmlFor="businessCertificateImage"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-            >
-              Business Certificate Image
-            </label>
-            <input
-              id="businessCertificateImage"
-              type="file"
-              accept="image/*,.pdf"
-              onChange={(e) => {
-                handleChange(
-                  "businessCertificateImage",
-                  e.target.files?.[0] || null,
-                );
-              }}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-            />
-            {formData.businessCertificateImage && (
-              <p className="mt-1 text-xs text-green-600">
-                ✓ {formData.businessCertificateImage.name}
-              </p>
-            )}
-            {errors.businessCertificateImage && (
-              <p className="mt-1 text-xs text-red-600">
-                {errors.businessCertificateImage}
-              </p>
-            )}
-          </div>
+          {documentField(BUSINESS_CERTIFICATE)}
 
-          {submitError && (
+          {form.submitError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {submitError}
+              {form.submitError}
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="rounded-xl border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
-              disabled={!isValid || isSubmitting}
-            >
-              {isSubmitting ? "Registering..." : "Register Farmer"}
-            </button>
-          </div>
+          <FormActions canSubmit={form.isComplete} isSubmitting={isSubmitting} onCancel={form.close} />
         </form>
       </div>
     </div>
