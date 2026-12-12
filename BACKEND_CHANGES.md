@@ -362,6 +362,20 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Frontend today:** the product editor shows the current photos and only
   lets the farmer add up to 5 in total.
 
+### 30. Public profiles show unpublished listings
+
+- **Where:** `getPublicUserProfile` and `getUserStats` in
+  `src/controllers/userController.js`
+- **Problem:** the portfolio is the seller's 12 newest listings whatever
+  their status, so anyone can see drafts, paused and sold-out listings, and
+  `totalListings` counts them too. A seller with many old listings can show
+  none that are for sale, because only the newest 12 are sent.
+- **Change:** send only `ACTIVE` listings with stock, count those for
+  `totalListings`, and page the portfolio like the reviews.
+- **Frontend today:** shows and counts only active listings with stock from
+  what's sent, and notes they're from the seller's newest listings when 12
+  came back.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

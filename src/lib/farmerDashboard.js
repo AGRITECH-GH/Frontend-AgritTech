@@ -12,8 +12,17 @@ export const DASHBOARD_PRODUCT_LIMIT = 5;
 export const DASHBOARD_ACTIVITY_LIMIT = 3;
 
 /** "5 Dec 2026". */
-export const formatShortDate = (value) =>
-  value ? new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "5 Dec 2026", "12 Sep 2026"; "" when there's no date. The months are
+ * spelt out here because browsers disagree on "Sep" and "Sept".
+ */
+export const formatShortDate = (value) => {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+};
 
 /** How much of a listing is left, in words, with how worried to be. */
 export const describeStockLeft = (listing) => {
