@@ -1,37 +1,48 @@
-import { INPUT_CLASS, LABEL_CLASS } from "./fieldStyles";
+import FieldError from "./FieldError";
+import { INPUT_CLASS, LABEL_CLASS, boxClass } from "./fieldStyles";
+
+const describedBy = (idFor, name, errors) => (errors[name] ? idFor(`${name}-error`) : undefined);
 
 /** The product's name and description. */
-export default function TextFields({ values, onChange, idFor }) {
+export default function TextFields({ values, errors, onChange, idFor }) {
   return (
     <>
       <div>
         <label className={LABEL_CLASS} htmlFor={idFor("title")}>
-          Product Name
+          Product name
         </label>
-        <input
-          type="text"
-          id={idFor("title")}
-          name="title"
-          value={values.title}
-          onChange={onChange}
-          className={INPUT_CLASS}
-          placeholder="Enter product name"
-        />
+        <div className={`mt-1 ${boxClass(errors.title)}`}>
+          <input
+            type="text"
+            id={idFor("title")}
+            name="title"
+            value={values.title}
+            onChange={onChange}
+            aria-invalid={Boolean(errors.title)}
+            aria-describedby={describedBy(idFor, "title", errors)}
+            className={INPUT_CLASS}
+          />
+        </div>
+        <FieldError id={idFor("title-error")} message={errors.title} />
       </div>
 
       <div>
         <label className={LABEL_CLASS} htmlFor={idFor("description")}>
           Description
         </label>
-        <textarea
-          id={idFor("description")}
-          name="description"
-          value={values.description}
-          onChange={onChange}
-          rows="3"
-          className={INPUT_CLASS}
-          placeholder="Enter product description"
-        />
+        <div className={`mt-1 ${boxClass(errors.description)}`}>
+          <textarea
+            id={idFor("description")}
+            name="description"
+            value={values.description}
+            onChange={onChange}
+            rows="3"
+            aria-invalid={Boolean(errors.description)}
+            aria-describedby={describedBy(idFor, "description", errors)}
+            className={INPUT_CLASS}
+          />
+        </div>
+        <FieldError id={idFor("description-error")} message={errors.description} />
       </div>
     </>
   );

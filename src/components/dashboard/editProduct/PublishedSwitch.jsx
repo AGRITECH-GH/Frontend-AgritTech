@@ -1,7 +1,7 @@
 /** Whether buyers can see the product, or it's kept as a draft. */
 export default function PublishedSwitch({ isPublished, onToggle, idFor }) {
   return (
-    <div className="flex items-center justify-between rounded-lg bg-gray-50 p-4">
+    <div className="flex items-center justify-between gap-4 rounded-lg bg-gray-50 p-4">
       <div>
         <p id={idFor("status")} className="font-medium text-gray-900">
           Published
@@ -17,7 +17,7 @@ export default function PublishedSwitch({ isPublished, onToggle, idFor }) {
         aria-labelledby={idFor("status")}
         aria-describedby={idFor("status-hint")}
         onClick={onToggle}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
           isPublished ? "bg-green-500" : "bg-gray-300"
         }`}
       >
