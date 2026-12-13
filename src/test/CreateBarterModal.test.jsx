@@ -47,6 +47,7 @@ const fillOffer = async (user, quantity = "12.5") => {
   await screen.findByRole("option", { name: "Maize (50 kg)" });
   await user.selectOptions(screen.getByLabelText("Listing you are offering"), "o1");
   await user.type(screen.getByLabelText("Offered quantity"), quantity);
+  await user.type(screen.getByLabelText("How much you want"), "4");
 };
 
 test("opens on the offer for a listing chosen elsewhere", async () => {
@@ -131,7 +132,8 @@ test("asks for a listing and an amount, and focuses the first problem", async ()
 
   await user.click(screen.getByRole("button", { name: "Send offer" }));
   const listing = screen.getByLabelText("Listing you are offering");
-  expect(listing).toHaveFocus();
+  expect(screen.getByLabelText("How much you want")).toHaveFocus();
+  expect(screen.getByText("Enter how much you want.")).toBeInTheDocument();
   expect(listing).toHaveAccessibleDescription("Choose one of your listings to offer.");
   expect(screen.getByLabelText("Offered quantity")).toHaveAttribute("aria-invalid", "true");
   expect(screen.getByText("Enter how much you're offering.")).toBeInTheDocument();
@@ -172,6 +174,7 @@ test("sends the offer, closes and reports it", async () => {
     targetListingId: "l1",
     offeredListingId: "o1",
     offeredQuantity: 12.5,
+    requestedQuantity: 4,
     message: "Fair swap?",
   });
   expect(barterService.uploadBarterImages).not.toHaveBeenCalled();

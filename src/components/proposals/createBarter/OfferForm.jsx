@@ -1,10 +1,20 @@
 import { offerFieldId } from "@/hooks/useBarterOffer";
-import { getListingTitle } from "@/lib/barterOffer";
+import { describeListingStock, getListingStock, getListingTitle } from "@/lib/barterOffer";
 import MessageField from "./MessageField";
 import OfferedListingField from "./OfferedListingField";
 import LoadError from "./LoadError";
 import QuantityField from "./QuantityField";
 import { PRIMARY_BUTTON_CLASS, SECONDARY_BUTTON_CLASS } from "./fieldStyles";
+
+const describeTargetStock = (listing) =>
+  getListingStock(listing) > 0
+    ? `They have ${describeListingStock(listing)}.`
+    : "How much of it you'd like in return.";
+
+const describeOwnStock = (listing) =>
+  listing
+    ? `You have ${describeListingStock(listing)} of ${getListingTitle(listing)}.`
+    : "Choose a listing first to see how much you have.";
 
 /** Step 2: what the farmer offers for the chosen listing. */
 export default function OfferForm({ form, listings, onCancel }) {
@@ -20,6 +30,16 @@ export default function OfferForm({ form, listings, onCancel }) {
         </div>
       )}
 
+      <QuantityField
+        id={offerFieldId("requestedQuantity")}
+        label="How much you want"
+        hint={describeTargetStock(selectedListing)}
+        listing={selectedListing}
+        value={offer.requestedQuantity}
+        error={errors.requestedQuantity}
+        onChange={(value) => setField("requestedQuantity", value)}
+      />
+
       {listings.error ? (
         <LoadError message={listings.error} onRetry={listings.retry} />
       ) : (
@@ -34,7 +54,9 @@ export default function OfferForm({ form, listings, onCancel }) {
       )}
       <QuantityField
         id={offerFieldId("offeredQuantity")}
-        offeredListing={offeredListing}
+        label="Offered quantity"
+        hint={describeOwnStock(offeredListing)}
+        listing={offeredListing}
         value={offer.offeredQuantity}
         error={errors.offeredQuantity}
         onChange={(value) => setField("offeredQuantity", value)}

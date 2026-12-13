@@ -157,7 +157,7 @@ describe("Add Product page: listing form", () => {
         await userEvent.click(addProductButton());
 
         expect(await screen.findByText("Inventory page")).toBeInTheDocument();
-        expect(toast.success).toHaveBeenCalledWith('"Maize" added to your inventory.');
+        expect(toast.success).toHaveBeenCalledWith('"Maize" was sent for review. Buyers will see it once it\'s approved.');
     });
 
     test("shows the dashboard navbar", async () => {

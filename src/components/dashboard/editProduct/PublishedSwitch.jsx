@@ -7,7 +7,7 @@ export default function PublishedSwitch({ isPublished, onToggle, idFor }) {
           Published
         </p>
         <p id={idFor("status-hint")} className="text-sm text-gray-600">
-          {isPublished ? "Visible to buyers on the marketplace." : "Saved as a draft and hidden from buyers."}
+          {isPublished ? "On sale once approved. Changing the name, description, unit or photos needs a new check." : "Saved as a draft and hidden from buyers."}
         </p>
       </div>
       <button

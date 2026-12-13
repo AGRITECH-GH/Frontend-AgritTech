@@ -43,7 +43,7 @@ const PHONE_CHARACTERS = /^\+?[0-9\s()-]+$/;
 const MIN_PHONE_DIGITS = 9;
 const MAX_PHONE_DIGITS = 15;
 export const MIN_PASSWORD_LENGTH = 8;
-export const PASSWORD_HINT = "At least 8 characters, including a number. Share it with the farmer.";
+export const PASSWORD_HINT = "At least 8 characters, including a number. The farmer replaces it when they first log in.";
 
 // What the server accepts for each document.
 const DOCUMENT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -125,5 +125,5 @@ export const describeRegistrationError = ({ status, message = "" } = {}) => {
 
 /** What the agent sees once a farmer is registered. */
 export const describeRegistered = (name) =>
-  `${name || "The farmer"} is registered. Give them their email and password so they can sign in. ` +
+  `${name || "The farmer"} is registered. Give them their email and temporary password; they'll choose their own when they first log in. ` +
   "An admin will check their documents.";

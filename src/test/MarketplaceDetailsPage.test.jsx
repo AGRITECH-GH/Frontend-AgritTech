@@ -314,7 +314,7 @@ describe("Marketplace details: buying", () => {
     test("the seller can still see their unpublished listing", async () => {
         await renderDetails({ user: { id: "s1", role: "FARMER" }, listing: { ...LISTING, status: "PAUSED" } });
 
-        expect(screen.getByText("It isn't published, so only you can see this page.")).toBeInTheDocument();
+        expect(screen.getByText("It isn't on sale, so buyers can't see this page.")).toBeInTheDocument();
     });
 
     test("a fixed-price listing has no offer button", async () => {

@@ -158,6 +158,63 @@ const adminService = {
   },
 
   /**
+   * Listings waiting to go live, longest waiting first
+   * @param {Object} params - { page, limit }
+   * @returns {Promise} { listings, pagination }
+   */
+  getListingsToReview: ({ page, limit }) =>
+    api.apiFetch(
+      `/api/admin/listings?${new URLSearchParams({ status: "IN_REVIEW", sort: "longest-waiting", page, limit })}`,
+      { method: "GET" },
+    ),
+
+  /**
+   * Put a listing on sale
+   * @param {string} id - Listing ID
+   * @param {string} updatedAt - The listing's updatedAt as reviewed; refused if it changed since
+   * @returns {Promise} { message, listing }
+   */
+  approveListing: (id, updatedAt) =>
+    api.apiFetch(`/api/admin/listings/${id}/approve`, {
+      method: "PUT",
+      body: JSON.stringify({ updatedAt }),
+    }),
+
+  /**
+   * Send a listing back to its seller
+   * @param {string} id - Listing ID
+   * @param {string} reason - Sent to the seller
+   * @returns {Promise} { message, listing }
+   */
+  rejectListing: (id, reason) =>
+    api.apiFetch(`/api/admin/listings/${id}/reject`, {
+      method: "PUT",
+      body: JSON.stringify({ reason }),
+    }),
+
+  /**
+   * Refunds owed to buyers, or already sent
+   * @param {Object} params - { status: "OWED" | "SENT", page, limit }
+   * @returns {Promise} { refunds, owed: { count, amount }, pagination }
+   */
+  getRefunds: ({ status, page, limit }) =>
+    api.apiFetch(`/api/admin/refunds?${new URLSearchParams({ status, page, limit })}`, {
+      method: "GET",
+    }),
+
+  /**
+   * Record a refund that was sent in Paystack; moves no money
+   * @param {string} id - Refund ID
+   * @param {string} reference - The refund's reference in Paystack
+   * @returns {Promise} { message, refund, buyerNotified }
+   */
+  markRefundSent: (id, reference) =>
+    api.apiFetch(`/api/admin/refunds/${id}/sent`, {
+      method: "PUT",
+      body: JSON.stringify({ reference }),
+    }),
+
+  /**
    * Create category
    * @param {Object} categoryData - { name, description?, iconUrl?, parentId? }
    * @returns {Promise}

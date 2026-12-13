@@ -11,7 +11,7 @@ const OwnListingNotice = ({ isPublished }) => (
     <p className="mt-1 text-muted">
       {isPublished
         ? "This is how buyers see it."
-        : "It isn't published, so only you can see this page."}
+        : "It isn't on sale, so buyers can't see this page."}
     </p>
     <Link
       to="/farmer/inventory"

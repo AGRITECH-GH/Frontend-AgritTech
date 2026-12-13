@@ -15,7 +15,7 @@ import ProposalSearch from "@/components/proposals/page/ProposalSearch";
 import ProposalTabs from "@/components/proposals/page/ProposalTabs";
 import { useBarterProposals } from "@/hooks/useBarterProposals";
 import { useProposalActions } from "@/hooks/useProposalActions";
-import { STATUS_ACTIONS } from "@/lib/barterProposals";
+import { STATUS_ACTIONS, getStatusAction } from "@/lib/barterProposals";
 
 const BarterProposals = () => {
   const location = useLocation();
@@ -101,7 +101,7 @@ const BarterProposals = () => {
         onClose={() => setViewing(null)}
         canAccept={Boolean(viewing?.canAcceptReject)}
         canDecline={Boolean(viewing?.canAcceptReject || viewing?.canCancel)}
-        declineLabel={viewing?.canCancel ? STATUS_ACTIONS.cancelled.button : STATUS_ACTIONS.rejected.button}
+        declineLabel={viewing?.canCancel ? getStatusAction(viewing, "cancelled").button : STATUS_ACTIONS.rejected.button}
         onAccept={() => changeFromDetails("accepted")}
         onDecline={() => changeFromDetails(viewing?.canCancel ? "cancelled" : "rejected")}
       />

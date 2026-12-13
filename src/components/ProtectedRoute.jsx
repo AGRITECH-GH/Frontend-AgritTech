@@ -6,6 +6,8 @@ import { getLoginPathFrom } from "@/lib/authRedirect";
 import Loader from "@/components/ui/loader";
 import { describeWrongRole, getHomePath } from "@/lib/roleHome";
 
+const SET_PASSWORD_PATH = "/set-password";
+
 /** Sends another role home, saying why. */
 const WrongRole = ({ role, allowedRoles }) => {
   const toast = useContext(ToastContext);
@@ -27,6 +29,10 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
   if (loading) return <Loader />;
   // Signing in brings the user back here.
   if (!isAuthenticated) return <Navigate to={getLoginPathFrom(location)} replace />;
+
+  if (user?.mustChangePassword && location.pathname !== SET_PASSWORD_PATH) {
+    return <Navigate to={SET_PASSWORD_PATH} replace />;
+  }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {
     return <WrongRole role={user?.role} allowedRoles={allowedRoles} />;

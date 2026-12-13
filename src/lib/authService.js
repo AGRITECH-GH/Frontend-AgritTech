@@ -131,14 +131,18 @@ const authService = {
 
   /**
    * Change password for authenticated user
+   * The old session ends, so the new access token is kept.
    * @param {Object} data - { currentPassword, newPassword }
-   * @returns {Promise} { message }
+   * @returns {Promise} { message, accessToken }
    */
-  changePassword: (data) =>
-    api.apiFetch("/api/auth/change-password", {
+  changePassword: async (data) => {
+    const response = await api.apiFetch("/api/auth/change-password", {
       method: "PUT",
       body: JSON.stringify(data),
-    }),
+    });
+    if (response.accessToken) api.setAccessToken(response.accessToken);
+    return response;
+  },
 
   /**
    * Edit profile fields for logged in user

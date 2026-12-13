@@ -36,10 +36,10 @@ const describeOfferedItem = (request, offeredListing) => ({
   imageUrl: getPrimaryListingImageUrl(offeredListing) || firstImageUrl(request.images),
 });
 
-/** The listing asked for. Barters don't say how much of it. */
-const describeRequestedItem = (targetListing) => ({
+/** The listing asked for; older offers don't say how much of it. */
+const describeRequestedItem = (request, targetListing) => ({
   title: targetListing?.title || "Not specified",
-  amount: "",
+  amount: describeAmount(request.requestedQuantity, targetListing?.unit),
   imageUrl: getPrimaryListingImageUrl(targetListing) || null,
 });
 
@@ -76,6 +76,10 @@ export const extractBarterRequests = (response) => {
   return candidates.find(Array.isArray) || [];
 };
 
+/** The sender can withdraw an open offer; either side can call off an accepted trade. */
+export const canCancelRequest = ({ status, isSent, isReceived }) =>
+  status === "pending" ? isSent : status === "accepted" && (isSent || isReceived);
+
 /** A request as the page uses it, seen from the signed-in user's side. */
 export const normalizeBarterRequest = (request, currentUserId) => {
   const requester = request.requester || request.requestedBy || request.sender || {};
@@ -100,7 +104,7 @@ export const normalizeBarterRequest = (request, currentUserId) => {
   const requesterName = requester.fullName || requester.name || requester.username || "Unknown";
   const targetOwnerName = targetOwner.fullName || targetOwner.name || targetOwner.username || "Unknown";
   const offered = describeOfferedItem(request, request.offeredListing || request.sourceListing);
-  const requested = describeRequestedItem(request.targetListing || request.listing);
+  const requested = describeRequestedItem(request, request.targetListing || request.listing);
   // Seen from the signed-in user's side: what they give and what they get.
   const sides = isSent
     ? { give: offered, get: requested }
@@ -115,7 +119,7 @@ export const normalizeBarterRequest = (request, currentUserId) => {
     isSent,
     isReceived,
     canAcceptReject: isReceived && status === "pending",
-    canCancel: isSent && status === "pending",
+    canCancel: canCancelRequest({ status, isSent, isReceived }),
     requesterId,
     targetOwnerId,
     targetListing,
@@ -207,13 +211,28 @@ export const STATUS_ACTIONS = {
   },
 };
 
+const CALL_OFF_ACTION = {
+  button: "Call off trade",
+  title: "Call off this trade?",
+  confirm: "Call off trade",
+  keep: "Keep it",
+  done: (p) => `You called off the trade with ${p.otherPartyName}.`,
+};
+
+/** The wording for a change: cancelling means something else once a trade is accepted. */
+export const getStatusAction = (proposal, status) =>
+  status === "cancelled" && proposal.status === "accepted" ? CALL_OFF_ACTION : STATUS_ACTIONS[status];
+
 /** What confirming a change will do, in the user's terms. */
 export const describeStatusChange = (proposal, status) => {
   const { give, get } = proposal.sides || { give: proposal.requested, get: proposal.offered };
   const giving = [give.amount, give.title].filter(Boolean).join(" ");
   const getting = [get.amount, get.title].filter(Boolean).join(" ");
   if (status === "accepted") {
-    return `You agree to give ${giving} for ${getting}. ${proposal.otherPartyName} will see that you accepted, and this can't be undone here.`;
+    return `You agree to give ${giving} for ${getting}. ${proposal.otherPartyName} will see that you accepted. Both amounts are set aside, so nobody else can buy them.`;
+  }
+  if (proposal.status === "accepted") {
+    return `The trade of ${giving} for ${getting} is called off and the stock goes back on sale. Only do this if you haven't exchanged the goods.`;
   }
   if (status === "rejected") return `${proposal.otherPartyName} will see that you rejected their offer of ${getting}.`;
   return `${proposal.otherPartyName} will no longer see your offer of ${giving}.`;
@@ -228,7 +247,7 @@ export const describeLoadError = (err) =>
 /** A failed change: the server's reason when it gave one the user can act on. */
 export const describeUpdateError = (err) => {
   if (!err?.status) return "We couldn't reach FarmBridge, so nothing changed. Check your connection and try again.";
-  if ((err.status === 400 || err.status === 403) && err.message) return err.message;
+  if ([400, 403, 409].includes(err.status) && err.message) return err.message;
   if (err.status === 404) return "This proposal no longer exists. Refresh the page to see your current proposals.";
   return "We couldn't update this proposal. Please try again.";
 };

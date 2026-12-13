@@ -15,9 +15,13 @@ const sanitizeCreateBarterPayload = (barterData = {}) => {
   const offeredDescription = barterData.offeredDescription?.trim();
   const message = barterData.message?.trim();
   const offeredQuantity = Number(barterData.offeredQuantity);
+  const requestedQuantity = Number(barterData.requestedQuantity);
 
   if (!targetListingId) {
     throw new Error("Target listing is required.");
+  }
+  if (!(requestedQuantity > 0)) {
+    throw new Error("Requested quantity must be greater than 0.");
   }
 
   if (offeredListingId) {
@@ -27,6 +31,7 @@ const sanitizeCreateBarterPayload = (barterData = {}) => {
 
     return {
       targetListingId,
+    requestedQuantity,
       offeredListingId,
       offeredQuantity,
       ...(message ? { message } : {}),
@@ -45,6 +50,7 @@ const sanitizeCreateBarterPayload = (barterData = {}) => {
 
   return {
     targetListingId,
+    requestedQuantity,
     offeredDescription,
     offeredQuantity,
     ...(message ? { message } : {}),

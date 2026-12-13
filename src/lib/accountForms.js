@@ -18,6 +18,15 @@ export const validatePasswordChange = ({ currentPassword, newPassword, confirmNe
   return "";
 };
 
+/** Replacing a temporary password: the same rules, and it can't stay the same. */
+export const validateOwnPassword = (form) => {
+  if (!form.currentPassword) return "Enter the temporary password your agent gave you.";
+  if (form.newPassword && form.newPassword === form.currentPassword) {
+    return "Choose a password that's different from the temporary one.";
+  }
+  return validatePasswordChange(form);
+};
+
 export const validateEmailChange = ({ newEmail, password }) => {
   const email = newEmail.trim();
   if (!email || !password) return "New email and current password are required.";

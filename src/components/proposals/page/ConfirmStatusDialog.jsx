@@ -1,11 +1,11 @@
 import ModalDialog from "@/components/ui/ModalDialog";
-import { STATUS_ACTIONS, describeStatusChange } from "@/lib/barterProposals";
+import { describeStatusChange, getStatusAction } from "@/lib/barterProposals";
 
 /** Asks before accepting, rejecting or cancelling a proposal. */
 export default function ConfirmStatusDialog({ confirming, updating, onConfirm, onKeep }) {
   if (!confirming) return null;
   const { proposal, status } = confirming;
-  const action = STATUS_ACTIONS[status];
+  const action = getStatusAction(proposal, status);
   const danger = status !== "accepted";
 
   return (

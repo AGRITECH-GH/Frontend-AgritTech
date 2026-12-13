@@ -48,7 +48,7 @@ export function useBarterOffer({ initialTargetListing, ownListings, onClose, onC
     event.preventDefault();
     if (submitting) return;
 
-    const problems = validateBarterOffer(offer, offeredListing);
+    const problems = validateBarterOffer(offer, offeredListing, selectedListing);
     setErrors(problems);
     const first = OFFER_FIELDS.find((field) => problems[field]);
     if (first) {

@@ -6,7 +6,6 @@ import { getIdentifier, isOwnedByUser } from "@/lib/entities";
 import {
   toInventoryProduct,
   applyProductUpdate,
-  deriveStockStatus,
 } from "@/lib/inventoryProducts";
 import { logger } from "@/lib/logger";
 
@@ -14,12 +13,15 @@ export const INVENTORY_PAGE_SIZE = 10;
 const LISTINGS_FETCH_LIMIT = 100;
 const MAX_IMAGES_PER_UPLOAD = 5;
 
+const ON_SALE_STATUSES = ["active", "low"];
+
 const ALL_TAB = "all";
 const TAB_DEFINITIONS = [
   { id: ALL_TAB, label: "All Products" },
   { id: "active", label: "Active" },
   { id: "low", label: "Low Stock" },
   { id: "outofstock", label: "Out of Stock" },
+  { id: "review", label: "In Review" },
   { id: "draft", label: "Drafts" },
 ];
 
@@ -116,9 +118,11 @@ export const useInventory = () => {
   };
 
   const updateProduct = async (productId, updateData) => {
-    await listingsService.updateListing(productId, updateData);
+    const response = await listingsService.updateListing(productId, updateData);
+    // The server decides the status: a changed listing may need another review
+    const status = response?.listing?.status ?? updateData.status;
     setProducts((prev) =>
-      prev.map((p) => (p.id === productId ? applyProductUpdate(p, updateData) : p)),
+      prev.map((p) => (p.id === productId ? applyProductUpdate(p, { ...updateData, status }) : p)),
     );
   };
 
@@ -140,17 +144,20 @@ export const useInventory = () => {
     }
 
     const response = await listingsService.uploadListingImages(productId, files);
+    // New photos take a listing off sale until an admin has seen them
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId && ON_SALE_STATUSES.includes(p.status) ? { ...p, status: "review" } : p,
+      ),
+    );
     return response.images;
   };
 
   const publishProduct = async (productId) => {
-    await listingsService.publishDraft(productId);
+    const response = await listingsService.publishDraft(productId);
+    const status = response?.listing?.status ?? "IN_REVIEW";
     setProducts((prev) =>
-      prev.map((p) =>
-        p.id === productId
-          ? { ...p, status: deriveStockStatus(p.stockLevel, p.maxStock) }
-          : p,
-      ),
+      prev.map((p) => (p.id === productId ? applyProductUpdate(p, { status }) : p)),
     );
   };
 

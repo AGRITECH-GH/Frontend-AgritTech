@@ -4,6 +4,7 @@ import { useAuth } from "@/context/useAuth";
 import { getIdentifier } from "@/lib/entities";
 import { logger } from "@/lib/logger";
 import {
+  canCancelRequest,
   countRequests,
   describeLoadError,
   describeUpdateError,
@@ -59,7 +60,7 @@ export function useBarterProposals() {
       setBarterRequests((prev) =>
         prev.map((req) =>
           req.id === barterRequestId
-            ? { ...req, status, needsReply: false, canAcceptReject: false, canCancel: false }
+            ? { ...req, status, needsReply: false, canAcceptReject: false, canCancel: canCancelRequest({ ...req, status }) }
             : req,
         ),
       );

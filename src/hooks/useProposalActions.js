@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as chatService from "@/lib/chatService";
 import { logger } from "@/lib/logger";
-import { STATUS_ACTIONS } from "@/lib/barterProposals";
+import { getStatusAction } from "@/lib/barterProposals";
 
 /**
  * What can be done to a proposal from the page: changing its status (always
@@ -29,7 +29,7 @@ export function useProposalActions(updateBarterStatus) {
     const { proposal, status } = confirming;
     const result = await updateBarterStatus(proposal.id, status);
     setConfirming(null);
-    if (result?.success) setNotice({ tone: "success", message: STATUS_ACTIONS[status].done(proposal) });
+    if (result?.success) setNotice({ tone: "success", message: getStatusAction(proposal, status).done(proposal) });
     else setError(proposal.id, result?.error || "We couldn't update this proposal. Please try again.");
   };
 

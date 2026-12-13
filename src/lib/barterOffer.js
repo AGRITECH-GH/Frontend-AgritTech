@@ -37,26 +37,42 @@ export const EMPTY_OFFER = {
   targetListingId: "",
   offeredListingId: "",
   offeredQuantity: "",
+  requestedQuantity: "",
   message: "",
 };
 
 export const MESSAGE_MAX_LENGTH = 1000;
 
 /** The fields in the order the form shows them, for focusing the first problem. */
-export const OFFER_FIELDS = ["offeredListingId", "offeredQuantity", "message"];
+export const OFFER_FIELDS = ["requestedQuantity", "offeredListingId", "offeredQuantity", "message"];
+
+const toQuantity = (value) => Number(String(value).trim());
+
+/** Why an amount of this listing can't be traded, or "" when it can. Unknown stock isn't checked. */
+const describeQuantityProblem = (value, listing, { missing, tooMuch }) => {
+  if (!String(value).trim()) return missing;
+  const quantity = toQuantity(value);
+  if (!Number.isFinite(quantity) || quantity <= 0) return "Enter a number greater than 0.";
+  const hasKnownStock = (listing?.quantityAvailable ?? listing?.quantity) !== undefined;
+  return hasKnownStock && quantity > getListingStock(listing) ? tooMuch(describeListingStock(listing)) : "";
+};
 
 /** Problems with the offer, by field; empty when it can be sent. */
-export const validateBarterOffer = (offer, offeredListing) => {
+export const validateBarterOffer = (offer, offeredListing, targetListing) => {
   const errors = {};
+  const requestedProblem = describeQuantityProblem(offer.requestedQuantity, targetListing, {
+    missing: "Enter how much you want.",
+    tooMuch: (stock) => `That's more than they have. You can ask for up to ${stock}.`,
+  });
+  if (requestedProblem) errors.requestedQuantity = requestedProblem;
+
   if (!offer.offeredListingId) errors.offeredListingId = "Choose one of your listings to offer.";
 
-  const raw = String(offer.offeredQuantity).trim();
-  const quantity = Number(raw);
-  if (!raw) errors.offeredQuantity = "Enter how much you're offering.";
-  else if (!Number.isFinite(quantity) || quantity <= 0) errors.offeredQuantity = "Enter a number greater than 0.";
-  else if (offeredListing && quantity > getListingStock(offeredListing)) {
-    errors.offeredQuantity = `That's more than you have. You can offer up to ${describeListingStock(offeredListing)}.`;
-  }
+  const offeredProblem = describeQuantityProblem(offer.offeredQuantity, offeredListing, {
+    missing: "Enter how much you're offering.",
+    tooMuch: (stock) => `That's more than you have. You can offer up to ${stock}.`,
+  });
+  if (offeredProblem) errors.offeredQuantity = offeredProblem;
 
   if (offer.message.trim().length > MESSAGE_MAX_LENGTH) {
     errors.message = `Keep the message to ${MESSAGE_MAX_LENGTH} characters.`;
@@ -69,7 +85,8 @@ export const buildBarterRequest = (offer) => {
   return {
     targetListingId: offer.targetListingId,
     offeredListingId: offer.offeredListingId,
-    offeredQuantity: Number(String(offer.offeredQuantity).trim()),
+    offeredQuantity: toQuantity(offer.offeredQuantity),
+    requestedQuantity: toQuantity(offer.requestedQuantity),
     ...(message ? { message } : {}),
   };
 };
