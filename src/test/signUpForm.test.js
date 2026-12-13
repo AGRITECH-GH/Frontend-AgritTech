@@ -70,17 +70,17 @@ describe("validateSignUp", () => {
     expect(check(farmer, "farmer")).toEqual({});
   });
 
-  test("needs an agent's region, a commission from 0 to 100 and a bio", () => {
+  test("needs an agent's region, an allowed commission and a bio", () => {
     expect(check(basics, "AGENT")).toEqual({
       assignedRegion: "Region is required.",
-      commissionRate: "Commission rate is required.",
+      commissionRate: "Enter your commission rate.",
       bio: "Bio is required for agent registration.",
     });
-    const agent = { ...basics, assignedRegion: "Volta", commissionRate: "101", bio: "Hi" };
+    const agent = { ...basics, assignedRegion: "Volta", commissionRate: "10.1", bio: "Hi" };
     expect(check(agent, "AGENT")).toEqual({
-      commissionRate: "Commission rate must be between 0 and 100.",
+      commissionRate: "Enter a rate from 2% to 10%.",
     });
-    expect(check({ ...agent, commissionRate: "0" }, "AGENT")).toEqual({});
+    expect(check({ ...agent, commissionRate: "2" }, "AGENT")).toEqual({});
   });
 });
 

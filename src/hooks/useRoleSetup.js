@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useCommissionRange } from "@/hooks/useCommissionRange";
 import { authService } from "@/lib";
 import { getHomePath } from "@/lib/roleHome";
 import {
@@ -32,7 +33,12 @@ export function useRoleSetup(user, updateUser) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(() => initialSetupForm(user));
+  const [answers, setForm] = useState(() => initialSetupForm(user));
+  const commissionRange = useCommissionRange(role === "AGENT");
+  const form = {
+    ...answers,
+    commissionRate: answers.commissionRate ?? String(commissionRange.suggested),
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +94,7 @@ export function useRoleSetup(user, updateUser) {
     event.preventDefault();
     if (saving) return;
 
-    const problems = validateRoleSetup(role, form, missingFields);
+    const problems = validateRoleSetup(role, form, missingFields, commissionRange);
     if (Object.keys(problems).length) {
       setError("");
       showFieldErrors(problems);
@@ -135,6 +141,7 @@ export function useRoleSetup(user, updateUser) {
     saving,
     uploadingDocuments,
     form,
+    commissionRange,
     setField,
     handleSubmit,
     fieldId,

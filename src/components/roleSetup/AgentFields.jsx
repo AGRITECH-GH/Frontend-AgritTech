@@ -3,7 +3,7 @@ import RegionField from "./RegionField";
 import SetupField from "./SetupField";
 import { fieldClass } from "./fieldStyles";
 
-const AgentFields = ({ form, setField, errors, fieldId }) => (
+const AgentFields = ({ form, commissionRange, setField, errors, fieldId }) => (
   <>
     <RegionField
       id={fieldId("assignedRegion")}
@@ -16,7 +16,7 @@ const AgentFields = ({ form, setField, errors, fieldId }) => (
     <SetupField
       id={fieldId("commissionRate")}
       label="Commission rate (%)"
-      hint="Farmers see this rate when they choose an agent. A number from 0 to 100."
+      hint={`Farmers see this rate when they choose an agent. From ${commissionRange.min}% to ${commissionRange.max}% of their sales.`}
       error={errors.commissionRate}
     >
       {(inputProps) => (
@@ -26,7 +26,6 @@ const AgentFields = ({ form, setField, errors, fieldId }) => (
           inputMode="decimal"
           value={form.commissionRate}
           onChange={(event) => setField("commissionRate", event.target.value)}
-          placeholder="e.g. 5"
           className={`${fieldClass(errors.commissionRate)} px-3 py-2.5`}
         />
       )}

@@ -23,7 +23,8 @@ export default function Pricing() {
 
       <PublicSection title="Field agents" icon={Handshake}>
         <p className="text-sm text-gray-700">
-          Each field agent sets their own commission rate. You see it on their
+          Each field agent sets their own commission rate, within limits
+          FarmBridge sets. You see it on their
           profile before you ask them to work with you.
         </p>
       </PublicSection>

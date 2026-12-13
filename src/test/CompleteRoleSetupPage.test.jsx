@@ -7,12 +7,14 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { authService } from "@/lib";
+import agentsService from "@/lib/agentsService";
 import { useAuth } from "@/context/useAuth";
 import CompleteRoleSetup from "@/pages/CompleteRoleSetup";
 
 vi.mock("@/lib", () => ({
     authService: { getRoleSetupStatus: vi.fn(), completeRoleSetup: vi.fn() },
 }));
+vi.mock("@/lib/agentsService", () => ({ default: { getCommissionRange: vi.fn() } }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 
 const updateUser = vi.fn();
@@ -67,6 +69,7 @@ const fillFarmer = async (user) => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    agentsService.getCommissionRange.mockResolvedValue({ min: 2, max: 10, suggested: 5 });
     logout.mockResolvedValue();
     authService.completeRoleSetup.mockResolvedValue({
         roleSetupComplete: true,
@@ -236,12 +239,11 @@ describe("Role setup for agents", () => {
         expect(await screen.findByRole("heading", { level: 1, name: "Finish setting up your agent account" })).toBeInTheDocument();
         expect(screen.queryByRole("group", { name: "Documents" })).not.toBeInTheDocument();
         expect(field("Commission rate (%)")).toHaveAccessibleDescription(
-            "Farmers see this rate when they choose an agent. A number from 0 to 100.",
+            "Farmers see this rate when they choose an agent. From 2% to 10% of their sales.",
         );
 
         await user.type(field("Phone number"), "+233 24 000 0000");
         await user.selectOptions(field("Region you cover"), "Northern");
-        await user.type(field("Commission rate (%)"), "5");
         await user.type(field("Short bio"), "Ten years in Tamale");
         await finish(user);
 
@@ -254,12 +256,13 @@ describe("Role setup for agents", () => {
         });
     });
 
-    test("keeps the commission between 0 and 100", async () => {
+    test("keeps the commission within the allowed range", async () => {
         const user = renderSetup({ role: "AGENT" });
         await ready();
-        await user.type(field("Commission rate (%)"), "150");
+        await user.clear(field("Commission rate (%)"));
+        await user.type(field("Commission rate (%)"), "11");
         await finish(user);
-        expect(field("Commission rate (%)")).toHaveAccessibleDescription(expect.stringContaining("Enter a number from 0 to 100."));
+        expect(field("Commission rate (%)")).toHaveAccessibleDescription(expect.stringContaining("Enter a rate from 2% to 10%."));
         expect(authService.completeRoleSetup).not.toHaveBeenCalled();
     });
 
@@ -269,7 +272,6 @@ describe("Role setup for agents", () => {
         await ready();
         await user.type(field("Phone number"), "0240000000");
         await user.selectOptions(field("Region you cover"), "Northern");
-        await user.type(field("Commission rate (%)"), "5");
         await user.type(field("Short bio"), "Tamale");
         await finish(user);
         expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();

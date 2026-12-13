@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/useAuth";
+import { useCommissionRange } from "@/hooks/useCommissionRange";
 import { authService } from "@/lib";
 import { getVerifyEmailPath, rememberPostVerifyRedirect } from "@/lib/authRedirect";
 import { getHomePath } from "@/lib/roleHome";
@@ -38,7 +39,7 @@ export function useSignUpForm({ redirectPath }) {
   const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState("");
   const [agreed, setAgreed] = useState(false);
-  const [form, setForm] = useState(EMPTY_SIGN_UP_FORM);
+  const [answers, setForm] = useState(EMPTY_SIGN_UP_FORM);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [nextStep, setNextStep] = useState(null);
@@ -47,6 +48,11 @@ export function useSignUpForm({ redirectPath }) {
   useEffect(() => () => clearTimeout(nextStepTimer.current), []);
 
   const role = normalizeRole(selectedRole);
+  const commissionRange = useCommissionRange(role === "AGENT");
+  const form = {
+    ...answers,
+    commissionRate: answers.commissionRate ?? String(commissionRange.suggested),
+  };
 
   const clearError = (field) => {
     setErrors((prev) => (prev[field] || prev.form ? { ...prev, [field]: undefined, form: undefined } : prev));
@@ -85,7 +91,7 @@ export function useSignUpForm({ redirectPath }) {
   const submit = async (event) => {
     event.preventDefault();
     if (loading) return;
-    const newErrors = validateSignUp({ form, role: selectedRole, agreed });
+    const newErrors = validateSignUp({ form, role: selectedRole, agreed, commissionRange });
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
@@ -108,6 +114,7 @@ export function useSignUpForm({ redirectPath }) {
 
   return {
     form,
+    commissionRange,
     errors,
     selectedRole,
     isFarmer: role === "FARMER",

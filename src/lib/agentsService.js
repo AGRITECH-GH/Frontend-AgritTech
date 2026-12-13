@@ -3,6 +3,12 @@ import api from "./api";
 
 const agentsService = {
   /**
+   * The commission agents may charge, in percent
+   * @returns {Promise} { min, max, suggested }
+   */
+  getCommissionRange: () => api.apiFetch("/api/agents/commission-range", { method: "GET" }),
+
+  /**
    * Register as agent
    * @param {Object} agentData - { assignedRegion, commissionRate, bio }
    * @returns {Promise}

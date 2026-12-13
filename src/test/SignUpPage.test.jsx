@@ -7,10 +7,12 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { takePostVerifyRedirect } from "@/lib/authRedirect";
 import { authService } from "@/lib";
+import agentsService from "@/lib/agentsService";
 import { useAuth } from "@/context/useAuth";
 import SignUp from "@/pages/SignUp";
 
 vi.mock("@/lib", () => ({ authService: { signInWithGoogle: vi.fn() } }));
+vi.mock("@/lib/agentsService", () => ({ default: { getCommissionRange: vi.fn() } }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/components/Footer", () => ({ default: () => <footer /> }));
 
@@ -42,12 +44,19 @@ const fillBasics = async (user, { name = "Ama Owusu", email = "ama@example.test"
     if (password) await user.type(screen.getByLabelText("Password"), password);
 };
 
+const commission = () => screen.getByLabelText("Commission Rate (%)");
+const setCommission = async (user, rate) => {
+    await user.clear(commission());
+    await user.type(commission(), rate);
+};
+
 const agree = (user) => user.click(screen.getByRole("checkbox"));
 
 const file = (name) => new File(["x"], name, { type: "image/png" });
 
 beforeEach(() => {
     vi.clearAllMocks();
+    agentsService.getCommissionRange.mockResolvedValue({ min: 2, max: 10, suggested: 5 });
     localStorage.clear();
 });
 
@@ -242,12 +251,33 @@ describe("SignUp page", () => {
         await user.click(createButton());
 
         expect(screen.getByText("Region is required.")).toBeInTheDocument();
-        expect(screen.getByText("Commission rate is required.")).toBeInTheDocument();
+        expect(commission()).toHaveValue(5);
         expect(screen.getByText("Bio is required for agent registration.")).toBeInTheDocument();
 
-        await user.type(screen.getByPlaceholderText("5.0"), "150");
+        await setCommission(user, "11");
         await user.click(createButton());
-        expect(screen.getByText("Commission rate must be between 0 and 100.")).toBeInTheDocument();
+        expect(screen.getByText("Enter a rate from 2% to 10%.")).toBeInTheDocument();
+
+        await user.clear(commission());
+        await user.click(createButton());
+        expect(screen.getByText("Enter your commission rate.")).toBeInTheDocument();
+    });
+
+    test("uses the range the server allows", async () => {
+        agentsService.getCommissionRange.mockResolvedValue({ min: 3, max: 8, suggested: 6 });
+        const user = renderSignUp();
+        await user.click(screen.getByRole("radio", { name: "Agent" }));
+
+        expect(await screen.findByText("From 3% to 8% of your farmers' sales.")).toBeInTheDocument();
+        expect(commission()).toHaveValue(6);
+    });
+
+    test("falls back to the usual range when the server can't be asked", async () => {
+        agentsService.getCommissionRange.mockRejectedValue(new Error("offline"));
+        const user = renderSignUp();
+        await user.click(screen.getByRole("radio", { name: "Agent" }));
+
+        expect(await screen.findByText("From 2% to 10% of your farmers' sales.")).toBeInTheDocument();
     });
 
     test("registers an agent with region, commission and trimmed bio", async () => {
@@ -256,7 +286,7 @@ describe("SignUp page", () => {
         await user.click(screen.getByRole("radio", { name: "Agent" }));
         await fillBasics(user);
         await user.selectOptions(screen.getByLabelText("Assigned Region"), "Volta");
-        await user.type(screen.getByLabelText("Commission Rate (%)"), "7.5");
+        await setCommission(user, "7.5");
         await user.type(screen.getByLabelText("Agent Bio"), "  Ten years in Ho  ");
         await agree(user);
         await user.click(createButton());
