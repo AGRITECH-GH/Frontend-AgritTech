@@ -51,6 +51,9 @@ const sanitizeCreateBarterPayload = (barterData = {}) => {
   };
 };
 
+// The most the server sends at once
+const BARTER_PAGE_SIZE = 100;
+
 const buildBarterQuery = (params = {}) => {
   const query = new URLSearchParams();
 
@@ -115,14 +118,23 @@ const barterService = {
   },
 
   /**
-   * Get barter requests
-   * @param {Object} params - { status?, ...other query params }
-   * @returns {Promise}
+   * Get every barter request, however many pages the server splits them into
+   * @param {Object} params - { status? }
+   * @returns {Promise} { barterRequests }
    */
-  getBarterRequests: (params = {}) =>
-    api.apiFetch(buildBarterQuery(params), {
-      method: "GET",
-    }),
+  getBarterRequests: async (params = {}) => {
+    const fetchPage = (page) =>
+      api.apiFetch(buildBarterQuery({ ...params, page, limit: BARTER_PAGE_SIZE }), { method: "GET" });
+
+    const first = await fetchPage(1);
+    const pageCount = Number(first?.pagination?.totalPages) || 1;
+    if (pageCount === 1) return first;
+
+    const rest = await Promise.all(
+      Array.from({ length: pageCount - 1 }, (_, index) => fetchPage(index + 2)),
+    );
+    return { ...first, barterRequests: [first, ...rest].flatMap((response) => response.barterRequests) };
+  },
 
   /**
    * Update barter status
