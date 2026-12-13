@@ -1,23 +1,23 @@
+import { Link } from "react-router-dom";
 import {
-  CheckCircle2,
-  CreditCard,
+  ChevronRight,
   PackageCheck,
   Repeat,
-  TrendingUp,
+  ShoppingBag,
   XCircle,
 } from "lucide-react";
 import { formatActivityTime } from "@/lib/activityHistory";
 
 const ACTIVITY_STYLES = {
   order: {
-    Icon: CheckCircle2,
+    Icon: ShoppingBag,
     iconClass: "text-green-600",
     bgClass: "bg-green-50",
   },
-  payment: {
-    Icon: CreditCard,
-    iconClass: "text-blue-500",
-    bgClass: "bg-blue-50",
+  order_cancelled: {
+    Icon: XCircle,
+    iconClass: "text-red-400",
+    bgClass: "bg-red-50",
   },
   barter_pending: {
     Icon: Repeat,
@@ -34,35 +34,42 @@ const ACTIVITY_STYLES = {
     iconClass: "text-red-400",
     bgClass: "bg-red-50",
   },
-  price: {
-    Icon: TrendingUp,
-    iconClass: "text-orange-500",
-    bgClass: "bg-orange-50",
-  },
 };
 
-/** One event: its icon, what happened and when. */
+/** One event: its icon, what happened and when, opening the page that handles it. */
 const ActivityRow = ({ item }) => {
   const { Icon, iconClass, bgClass } =
-    ACTIVITY_STYLES[item.configKey] ?? ACTIVITY_STYLES.order;
+    ACTIVITY_STYLES[item.style] ?? ACTIVITY_STYLES.order;
   const { date, time } = formatActivityTime(item.iso);
 
   return (
-    <div className="flex items-start gap-4 px-6 py-5">
+    <Link
+      to={item.to}
+      className="flex items-start gap-4 px-6 py-5 transition-colors hover:bg-surface/60 focus-visible:bg-surface/60 focus-visible:outline-none"
+    >
       <span
         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${bgClass}`}
       >
-        <Icon className={`h-4 w-4 ${iconClass}`} />
+        <Icon aria-hidden="true" className={`h-4 w-4 ${iconClass}`} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">{item.title}</p>
-        <p className="mt-0.5 truncate text-sm text-muted">{item.detail}</p>
+        <p className="mt-0.5 text-sm text-muted">{item.detail}</p>
+        {item.note && (
+          <p className="mt-1 truncate text-sm italic text-muted">
+            “{item.note}”
+          </p>
+        )}
       </div>
       <div className="shrink-0 text-right">
         <p className="text-xs font-medium text-foreground">{date}</p>
         <p className="text-xs text-muted">{time}</p>
       </div>
-    </div>
+      <ChevronRight
+        aria-hidden="true"
+        className="mt-2.5 h-4 w-4 shrink-0 text-muted"
+      />
+    </Link>
   );
 };
 

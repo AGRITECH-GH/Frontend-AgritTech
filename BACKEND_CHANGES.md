@@ -439,6 +439,29 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Frontend today:** the page is titled "Orders" and says revenue totals
   aren't available yet; it will gain summary cards once this is sent.
 
+### 36. Farmers can't list their payments
+
+- **Where:** new, e.g. `GET /api/payments/mine` in `src/routes/paymentRoutes.js`
+- **Problem:** there is no way for a farmer to see the payments made for
+  their sales (amount, method, when it was confirmed), so the activity
+  history can't show them.
+- **Change:** return the payments on the farmer's orders, newest first and
+  paged like orders, with the order id, amount, method, status and
+  `paidAt`.
+- **Frontend today:** the activity history has no "Payments" filter; it
+  can add one as soon as this exists.
+
+### 37. Barter offers aren't paged
+
+- **Where:** `getMyBarterRequests` in `src/controllers/barterController.js`
+- **Problem:** `page` and `limit` are ignored; every offer the farmer ever
+  sent or received comes back at once, and the reply has no `pagination`.
+- **Change:** accept `page` and `limit` (default 20), and return
+  `pagination: { page, limit, total, totalPages }` like orders do. Also
+  validate `status` against `BarterStatus` (it goes into Prisma raw today,
+  as in #34).
+- **Frontend today:** loads them all, and pages only orders.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

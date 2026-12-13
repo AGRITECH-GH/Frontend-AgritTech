@@ -1,12 +1,13 @@
-import { ACTIVITY_FILTERS, countActivity } from "@/lib/activityHistory";
+import { ACTIVITY_FILTERS } from "@/lib/activityHistory";
 
-/** The chips that narrow the list to one kind of event, with how many of each. */
-const ActivityFilters = ({ items, activeFilter, onChange }) => (
+/** The chips that narrow the list to one kind of event, with how many of each when known. */
+const ActivityFilters = ({ counts, activeFilter, onChange }) => (
   <div className="mb-6 flex flex-wrap gap-2">
     {ACTIVITY_FILTERS.map((f) => (
       <button
         key={f.id}
         type="button"
+        aria-pressed={activeFilter === f.id}
         onClick={() => onChange(f.id)}
         className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
           activeFilter === f.id
@@ -15,10 +16,8 @@ const ActivityFilters = ({ items, activeFilter, onChange }) => (
         }`}
       >
         {f.label}
-        {f.id !== "all" && (
-          <span className="ml-1.5 text-xs opacity-70">
-            {countActivity(items, f.id)}
-          </span>
+        {counts[f.id] != null && (
+          <span className="ml-1.5 text-xs opacity-70">{counts[f.id]}</span>
         )}
       </button>
     ))}
