@@ -7,6 +7,7 @@ import {
   Users,
   BarChart2,
   ShieldAlert,
+  ClipboardCheck,
   Settings,
   Undo2,
   Menu,
@@ -16,8 +17,11 @@ import {
 } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { useAuth } from "@/context/useAuth";
-import { useRefundsOwedCount } from "@/hooks/useRefundsOwedCount";
+import { useWaitingCount } from "@/hooks/useWaitingCount";
+import { adminService } from "@/lib";
+import { REVIEWS_CHANGED_EVENT } from "@/lib/listingReviews";
 import { logger } from "@/lib/logger";
+import { REFUNDS_CHANGED_EVENT } from "@/lib/refunds";
 import { toSidebarAdmin } from "@/lib/sidebarAdmin";
 
 
@@ -28,6 +32,7 @@ const navItems = [
     icon: LayoutDashboard,
   },
   { label: "KYC Reviews", to: "/admin/kyc", icon: ShieldCheck },
+  { label: "Listing Reviews", to: "/admin/listing-reviews", icon: ClipboardCheck },
   { label: "Active Listings", to: "/admin/listings", icon: ListChecks },
   { label: "User Management", to: "/admin/users", icon: Users },
   { label: "Disputes", to: "/admin/disputes", icon: ShieldAlert },
@@ -41,7 +46,11 @@ const navItems = [
  *
  * Shows the signed-in admin from the auth context.
  */
-const REFUNDS_PATH = "/admin/refunds";
+const countRefundsOwed = async () =>
+  (await adminService.getRefunds({ status: "OWED", page: 1, limit: 1 })).owed.count;
+
+const countListingsToReview = async () =>
+  (await adminService.getListingsToReview({ page: 1, limit: 1 })).pagination.total;
 
 const WaitingCount = ({ count }) => (
   <span className="ml-auto rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
@@ -50,7 +59,7 @@ const WaitingCount = ({ count }) => (
   </span>
 );
 
-const AdminNavContent = ({ admin, refundsOwed, onNavigate }) => {
+const AdminNavContent = ({ admin, waiting, onNavigate }) => {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -131,7 +140,7 @@ const AdminNavContent = ({ admin, refundsOwed, onNavigate }) => {
           >
             <Icon className="h-4 w-4 shrink-0" />
             {label}{" "}
-            {to === REFUNDS_PATH && refundsOwed > 0 && <WaitingCount count={refundsOwed} />}
+            {waiting[to] > 0 && <WaitingCount count={waiting[to]} />}
           </NavLink>
         ))}
       </nav>
@@ -190,14 +199,17 @@ const AdminNavContent = ({ admin, refundsOwed, onNavigate }) => {
 const AdminSidebar = () => {
   const { user } = useAuth();
   const admin = toSidebarAdmin(user);
-  const refundsOwed = useRefundsOwedCount();
+  const waiting = {
+    "/admin/refunds": useWaitingCount(countRefundsOwed, REFUNDS_CHANGED_EVENT),
+    "/admin/listing-reviews": useWaitingCount(countListingsToReview, REVIEWS_CHANGED_EVENT),
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden h-screen w-60 shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-border/60 bg-white lg:flex">
-        <AdminNavContent admin={admin} refundsOwed={refundsOwed} onNavigate={() => {}} />
+        <AdminNavContent admin={admin} waiting={waiting} onNavigate={() => {}} />
       </aside>
 
       {/* Mobile hamburger */}
@@ -234,7 +246,7 @@ const AdminSidebar = () => {
         </button>
         <AdminNavContent
           admin={admin}
-          refundsOwed={refundsOwed}
+          waiting={waiting}
           onNavigate={() => setMobileOpen(false)}
         />
       </aside>

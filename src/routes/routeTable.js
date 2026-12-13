@@ -135,6 +135,7 @@ export const ROUTES = [
   { path: "/agent/farmers", page: Pages.AgentFarmers, access: agent, title: "My farmers" },
 
   // Account
+  { path: "/set-password", page: Pages.SetPassword, access: SIGNED_IN, title: "Choose your own password" },
   { path: "/profile", page: Pages.Profile, access: SIGNED_IN, title: "Your profile" },
   { path: "/messages", page: Pages.Messages, access: SIGNED_IN, title: "Messages" },
   { path: "/messages/:conversationId", page: Pages.Messages, access: SIGNED_IN, title: "Messages" },
@@ -142,6 +143,7 @@ export const ROUTES = [
   // Admins
   { path: "/admin/dashboard", page: Pages.AdminDashboard, access: admin, title: "Admin dashboard" },
   { path: "/admin/listings", page: Pages.AdminListings, access: admin, title: "Admin: listings" },
+  { path: "/admin/listing-reviews", page: Pages.AdminListingReviews, access: admin, title: "Admin: listing reviews" },
   { path: "/admin/users", page: Pages.AdminUsers, access: admin, title: "Admin: users" },
   { path: "/admin/refunds", page: Pages.AdminRefunds, access: admin, title: "Admin: refunds" },
   { path: "/admin/revenue", page: Pages.AdminRevenue, access: admin, title: "Admin: orders" },

@@ -1,5 +1,5 @@
 // Mapping between API listings and inventory table rows, and the rules for
-// a product's stock status. Status values: active, low, outofstock, draft.
+// a product's stock status. Status values: active, low, outofstock, review, draft.
 
 import { getListingImageGalleryUrls, getPrimaryListingImageUrl } from "@/lib/listingImages";
 
@@ -25,6 +25,7 @@ const UNPUBLISHED_STATUSES = ["PAUSED", "INACTIVE", "DRAFT"];
 const statusFromListingStatus = (listingStatus, stockLevel, maxStock) => {
   const rawStatus = String(listingStatus || "").toUpperCase();
   if (UNPUBLISHED_STATUSES.includes(rawStatus)) return "draft";
+  if (rawStatus === "IN_REVIEW") return "review";
   if (rawStatus === "SOLD") return "outofstock";
   return deriveStockStatus(stockLevel, maxStock);
 };

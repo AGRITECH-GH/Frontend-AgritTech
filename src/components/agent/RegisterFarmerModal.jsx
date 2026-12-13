@@ -75,7 +75,7 @@ const RegisterFarmerModal = ({ onClose, onSubmit, isSubmitting }) => {
           </FormField>
           <FormField
             id={idFor("password")}
-            label="Password"
+            label="Temporary password"
             hint={PASSWORD_HINT}
             error={errors.password}
           >

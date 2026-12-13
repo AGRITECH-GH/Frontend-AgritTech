@@ -76,6 +76,10 @@ export function useLoginForm() {
       return;
     }
     setSignedIn(true);
+    if (response?.user?.mustChangePassword) {
+      navigate("/set-password", { replace: true });
+      return;
+    }
     await sendOn(response?.user?.role);
   };
 

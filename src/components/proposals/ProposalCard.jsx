@@ -1,5 +1,5 @@
 import { ArrowLeftRight, CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
-import { STATUS_ACTIONS, STATUS_LABELS } from "@/lib/barterProposals";
+import { STATUS_ACTIONS, STATUS_LABELS, getStatusAction } from "@/lib/barterProposals";
 import BarterItemImage from "./BarterItemImage";
 
 const STATUS_STYLES = {
@@ -130,7 +130,7 @@ const ProposalCard = ({ proposal, updating = false, messaging = false, error = "
             busyLabel="Cancelling…"
             className="border border-border font-medium text-foreground hover:bg-surface"
           >
-            {STATUS_ACTIONS.cancelled.button}
+            {getStatusAction(proposal, "cancelled").button}
           </ActionButton>
         )}
         {status === "accepted" && proposal.otherPartyId && (

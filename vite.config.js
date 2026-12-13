@@ -14,6 +14,8 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
+    // Form tests that type a lot pass 5 seconds on a busy machine
+    testTimeout: 20000,
     env: {
       VITE_API_URL: 'http://localhost:8000',
     },

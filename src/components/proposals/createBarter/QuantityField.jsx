@@ -1,17 +1,13 @@
-import { describeListingStock, getListingTitle } from "@/lib/barterOffer";
 import { formatUnit } from "@/lib/marketplaceListings";
 import OfferField from "./OfferField";
 import { inputClass } from "./fieldStyles";
 
-/** How much of the offered listing; the unit and stock follow the listing chosen. */
-export default function QuantityField({ id, offeredListing, value, error, onChange }) {
-  const unit = formatUnit(offeredListing?.unit);
-  const hint = offeredListing
-    ? `You have ${describeListingStock(offeredListing)} of ${getListingTitle(offeredListing)}.`
-    : "Choose a listing first to see how much you have.";
+/** An amount of one listing, with its unit. */
+export default function QuantityField({ id, label, hint, listing, value, error, onChange }) {
+  const unit = formatUnit(listing?.unit);
 
   return (
-    <OfferField id={id} label="Offered quantity" hint={hint} error={error}>
+    <OfferField id={id} label={label} hint={hint} error={error}>
       {(fieldProps) => (
         <div className="relative">
           <input

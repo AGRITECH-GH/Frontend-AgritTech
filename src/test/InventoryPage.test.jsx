@@ -160,13 +160,13 @@ describe("Inventory page", () => {
         );
     });
 
-    test("publishing a draft makes it active", async () => {
+    test("publishing a draft sends it for review", async () => {
         await renderInventory();
 
         await userEvent.click(within(rowFor("Beans")).getByText("Publish"));
 
         expect(listingsService.publishDraft).toHaveBeenCalledWith("beans-0001");
-        await waitFor(() => expect(rowFor("Beans")).toHaveTextContent("Active"));
+        await waitFor(() => expect(rowFor("Beans")).toHaveTextContent("In Review"));
     });
 
     test("a failed save keeps the editor open and shows the error", async () => {

@@ -2,13 +2,14 @@ import { getStockPercent } from "@/lib/inventoryProducts";
 import { getStatusDisplay } from "@/lib/inventoryStatusDisplay";
 
 const MAX_BAR_PERCENT = 100;
+const NOT_ON_SALE = { draft: "Not published", review: "Waiting for approval" };
 
 const StockLevel = ({ product }) => {
   const percent = getStockPercent(product);
   return (
     <div className="w-32">
-      {product.status === "draft" ? (
-        <span className="text-xs text-muted">Not published</span>
+      {NOT_ON_SALE[product.status] ? (
+        <span className="text-xs text-muted">{NOT_ON_SALE[product.status]}</span>
       ) : (
         <div className="mb-1 flex items-center justify-between">
           <span className="text-xs font-medium text-foreground">

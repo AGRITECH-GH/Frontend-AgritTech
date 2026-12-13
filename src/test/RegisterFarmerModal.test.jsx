@@ -20,7 +20,7 @@ const fillDetails = async (user, overrides = {}) => {
   const values = {
     "Full name": "Ama Mensah",
     Email: "ama@example.test",
-    Password: "harvest2026",
+    "Temporary password": "harvest2026",
     "Phone number": "020 123 4567",
     ...overrides,
   };
@@ -62,8 +62,8 @@ test("Register is always available, and pressing it early says what's missing", 
 
 test.each([
   ["Email", "ama@", "Enter an email address like name@example.com."],
-  ["Password", "harvesting", "Use at least 8 characters, including a number."],
-  ["Password", "short1", "Use at least 8 characters, including a number."],
+  ["Temporary password", "harvesting", "Use at least 8 characters, including a number."],
+  ["Temporary password", "short1", "Use at least 8 characters, including a number."],
   ["Phone number", "(((((((", "Enter a phone number like 020 123 4567 or +233 20 123 4567."],
   ["Phone number", "12345", "Enter a phone number like 020 123 4567 or +233 20 123 4567."],
 ])("leaving %s as %j says what's wrong", async (label, value, message) => {
@@ -93,10 +93,10 @@ test.each(["+233 20 123 4567", "0201234567", "020-123-4567"])("accepts the phone
 
 test("the password can be shown to copy it for the farmer", async () => {
   const { user } = renderModal();
-  expect(field("Password")).toHaveAttribute("type", "password");
-  expect(field("Password")).toHaveAttribute("autocomplete", "new-password");
+  expect(field("Temporary password")).toHaveAttribute("type", "password");
+  expect(field("Temporary password")).toHaveAttribute("autocomplete", "new-password");
   await user.click(screen.getByRole("button", { name: "Show password" }));
-  expect(field("Password")).toHaveAttribute("type", "text");
+  expect(field("Temporary password")).toHaveAttribute("type", "text");
   expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
 });
 

@@ -24,7 +24,7 @@ import { logger } from "@/lib/logger";
 const INVENTORY_PATH = "/farmer/inventory";
 
 const savedMessage = (title, isDraft) =>
-  isDraft ? `"${title}" saved as a draft.` : `"${title}" added to your inventory.`;
+  isDraft ? `"${title}" saved as a draft.` : `"${title}" was sent for review. Buyers will see it once it's approved.`;
 const photosFailedMessage = (title) =>
   `"${title}" was saved, but its photos didn't upload. Edit it from your inventory to add them again.`;
 

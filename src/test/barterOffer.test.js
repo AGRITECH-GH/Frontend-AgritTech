@@ -29,10 +29,17 @@ test("describes amounts with readable, plural units", () => {
 
 test("checks the offer against what the farmer has", () => {
   const maize = { title: "Maize", quantityAvailable: 50, unit: "KG" };
-  const offer = { targetListingId: "l", offeredListingId: "o", offeredQuantity: "", message: "" };
+  const offer = { targetListingId: "l", offeredListingId: "o", offeredQuantity: "", requestedQuantity: "2", message: "" };
   expect(validateBarterOffer({ ...offer, offeredListingId: "" })).toEqual({
     offeredListingId: "Choose one of your listings to offer.",
     offeredQuantity: "Enter how much you're offering.",
+  });
+  const tomatoes = { quantityAvailable: 20, unit: "CRATE" };
+  expect(validateBarterOffer({ ...offer, offeredQuantity: "1", requestedQuantity: "" }, maize, tomatoes)).toEqual({
+    requestedQuantity: "Enter how much you want.",
+  });
+  expect(validateBarterOffer({ ...offer, offeredQuantity: "1", requestedQuantity: "21" }, maize, tomatoes)).toEqual({
+    requestedQuantity: "That's more than they have. You can ask for up to 20 crates.",
   });
   expect(validateBarterOffer({ ...offer, offeredQuantity: "-1" }, maize)).toEqual({ offeredQuantity: "Enter a number greater than 0." });
   expect(validateBarterOffer({ ...offer, offeredQuantity: "51" }, maize)).toEqual({ offeredQuantity: "That's more than you have. You can offer up to 50 kg." });
@@ -43,10 +50,11 @@ test("checks the offer against what the farmer has", () => {
 });
 
 test("builds the request", () => {
-  expect(buildBarterRequest({ targetListingId: "l", offeredListingId: "o", offeredQuantity: " 2 ", message: " " })).toEqual({
+  expect(buildBarterRequest({ targetListingId: "l", offeredListingId: "o", offeredQuantity: " 2 ", requestedQuantity: "3", message: " " })).toEqual({
     targetListingId: "l",
     offeredListingId: "o",
     offeredQuantity: 2,
+    requestedQuantity: 3,
   });
 });
 
