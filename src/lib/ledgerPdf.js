@@ -1,5 +1,3 @@
-import { jsPDF } from "jspdf";
-import { autoTable } from "jspdf-autotable";
 import { formatAmount, statusLabel } from "@/lib/ledger";
 
 // jsPDF's built-in fonts have no cedi sign, so the PDF spells out GHS.
@@ -19,8 +17,10 @@ const toPdfRow = (entry) => [
 /**
  * Saves the given ledger entries as ledger.pdf, headed with whose ledger it
  * is, which dates and statuses it covers and the sales it adds up to.
+ * The PDF library is fetched on the first download, not with the page.
  */
-export function downloadLedgerPdf({ entries, farmerName, period, status, sales }) {
+export async function downloadLedgerPdf({ entries, farmerName, period, status, sales }) {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
   const doc = new jsPDF();
 
   doc.setFontSize(16);

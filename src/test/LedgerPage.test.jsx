@@ -3,7 +3,7 @@
  * the searchable, filterable, paged table of orders, the sales they add up
  * to and the PDF download.
  */
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ordersService } from "@/lib";
@@ -271,6 +271,7 @@ describe("Ledger page", () => {
     await user.type(screen.getByLabelText("From"), "2026-12-01");
     await user.click(screen.getByRole("button", { name: "Download PDF Ledger" }));
 
+    await waitFor(() => expect(pdf.doc.save).toHaveBeenCalled());
     const lines = pdf.doc.text.mock.calls.map(([text]) => text);
     expect(lines).toContain("Farmer: Ama Mensah");
     expect(lines).toContain("Period: From 1 Dec 2026");
@@ -294,6 +295,7 @@ describe("Ledger page", () => {
 
     await user.click(screen.getByRole("button", { name: "Download PDF Ledger" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't create the PDF.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't create the PDF.");
+    expect(screen.getByRole("button", { name: "Download PDF Ledger" })).toBeEnabled();
   });
 });

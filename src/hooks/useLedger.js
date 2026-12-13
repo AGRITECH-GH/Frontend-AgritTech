@@ -29,6 +29,7 @@ export function useLedger() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pdfError, setPdfError] = useState("");
+  const [preparingPdf, setPreparingPdf] = useState(false);
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
@@ -65,10 +66,11 @@ export function useLedger() {
     setCurrentPage(1);
   };
 
-  const onDownloadPDF = () => {
+  const onDownloadPDF = async () => {
     setPdfError("");
+    setPreparingPdf(true);
     try {
-      downloadLedgerPdf({
+      await downloadLedgerPdf({
         entries: filtered,
         farmerName: user?.fullName,
         period: formattedDateRange,
@@ -77,6 +79,8 @@ export function useLedger() {
       });
     } catch {
       setPdfError(PDF_ERROR);
+    } finally {
+      setPreparingPdf(false);
     }
   };
 
@@ -99,6 +103,7 @@ export function useLedger() {
     formattedDateRange,
     onDownloadPDF,
     pdfError,
+    preparingPdf,
     loading,
     error,
     retry: fetchTransactions,
