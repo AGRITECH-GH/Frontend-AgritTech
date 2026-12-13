@@ -1,7 +1,7 @@
 import { FileDown } from "lucide-react";
 
-/** The ledger's title and the button to download what the table shows. */
-const LedgerHeader = ({ onDownloadPDF, canDownload, pdfError }) => (
+/** The ledger's title and the button to download what the table shows; busy while the PDF is prepared. */
+const LedgerHeader = ({ onDownloadPDF, canDownload, preparing, pdfError }) => (
   <div className="mb-6">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div>
@@ -12,11 +12,11 @@ const LedgerHeader = ({ onDownloadPDF, canDownload, pdfError }) => (
       <button
         type="button"
         onClick={onDownloadPDF}
-        disabled={!canDownload}
+        disabled={!canDownload || preparing}
         className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <FileDown aria-hidden="true" className="h-4 w-4" />
-        Download PDF Ledger
+        {preparing ? "Preparing PDF…" : "Download PDF Ledger"}
       </button>
     </div>
     {pdfError && (

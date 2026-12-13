@@ -40,6 +40,7 @@ const Ledger = () => {
           <LedgerHeader
             onDownloadPDF={ledger.onDownloadPDF}
             canDownload={ledger.filtered.length > 0}
+            preparing={ledger.preparingPdf}
             pdfError={ledger.pdfError}
           />
           <LedgerBody ledger={ledger} />
