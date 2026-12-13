@@ -3,49 +3,39 @@
  * regional focus card.
  */
 import { toNumber } from "@/lib/entities";
+import { formatShortDate } from "@/lib/farmerDashboard";
+import { getPrimaryListingImageUrl } from "@/lib/listingImages";
+import { formatCurrency } from "@/lib/orderUtils";
 
-export const formatInteger = (value) => toNumber(value).toLocaleString();
+export const formatInteger = (value) => toNumber(value).toLocaleString("en-US");
 
-export const formatCurrency = (value) =>
-  `₵${toNumber(value).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+export { formatCurrency };
 
+const NOT_AVAILABLE = { value: "—", trend: "Not available yet" };
+
+/** A figure the server sent, or "—" with a note when it sent none. */
+const figure = (value, format) => (value == null ? NOT_AVAILABLE : { value: format(value), trend: null });
+
+/**
+ * The three figures at the top. The server counts every listing, whatever
+ * its status, and sends no revenue yet.
+ */
 export const normalizeStatsPayload = (response) => {
   const payload = response?.stats || response?.data?.stats || response || {};
 
   const totalUsers = payload.totalUsers ?? payload.users ?? payload.userCount ?? payload.totalUser;
-  const activeListings = payload.activeListings ?? payload.totalListings ?? payload.listings ?? payload.listingCount;
+  const listings = payload.totalListings ?? payload.listings ?? payload.listingCount;
   const revenue = payload.platformRevenue ?? payload.revenue ?? payload.totalRevenue ?? payload.grossRevenue;
 
   return [
-    {
-      id: "users",
-      label: "Total Users",
-      value: formatInteger(totalUsers),
-      icon: "users",
-      trend: null,
-      trendType: null,
-    },
-    {
-      id: "listings",
-      label: "Active Listings",
-      value: formatInteger(activeListings),
-      icon: "tag",
-      trend: null,
-      trendType: null,
-    },
-    {
-      id: "revenue",
-      label: "Platform Revenue",
-      value: formatCurrency(revenue),
-      icon: "dollar",
-      trend: null,
-      trendType: null,
-    },
+    { id: "users", label: "Total Users", icon: "users", trendType: null, ...figure(totalUsers, formatInteger) },
+    { id: "listings", label: "Total Listings", icon: "tag", trendType: null, ...figure(listings, formatInteger) },
+    { id: "revenue", label: "Platform Revenue", icon: "dollar", trendType: null, ...figure(revenue, formatCurrency) },
   ];
 };
+
+/** The figures shown until the server answers. */
+export const DEFAULT_STATS = normalizeStatsPayload({});
 
 export const extractUsers = (response) => {
   if (Array.isArray(response)) return response;
@@ -68,7 +58,7 @@ export const normalizeUser = (user, index) => {
     activeFromIsActive !== undefined ? activeFromIsActive : activeFromStatus !== undefined ? activeFromStatus : false;
 
   const joinedAt = user.createdAt || user.created_at || user.dateJoined || user.joinedAt || null;
-  const dateJoined = joinedAt ? new Date(joinedAt).toLocaleDateString() : "Unknown";
+  const dateJoined = formatShortDate(joinedAt) || "Unknown";
 
   return {
     id: user.id || user._id || `user-${index}`,
@@ -146,48 +136,41 @@ export const DEFAULT_REGIONAL_FOCUS = {
   imageUrl: null,
 };
 
-export const getListingImageUrl = (listing) => {
-  const firstImage = Array.isArray(listing?.images) ? listing.images[0] : null;
+/** The listing's main photo, whichever shape its images come in. */
+export const getListingImageUrl = (listing) => getPrimaryListingImageUrl(listing) || null;
 
-  if (typeof firstImage === "string") return firstImage;
-  if (firstImage?.url) return firstImage.url;
-  if (listing?.imageUrl) return listing.imageUrl;
-  if (listing?.image) return listing.image;
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-  return null;
-};
+/** "Kumasi" and " kumasi " are the same place. */
+const placeKey = (listing) => listing?.location?.trim().toLowerCase() || "";
 
+/** The location with the most listings, and how far it leads the next one. */
 export const buildRegionalFocusFromListings = (listings) => {
-  if (!Array.isArray(listings) || listings.length === 0) {
-    return DEFAULT_REGIONAL_FOCUS;
-  }
+  if (!Array.isArray(listings) || listings.length === 0) return DEFAULT_REGIONAL_FOCUS;
 
-  const locationCounts = listings.reduce((acc, listing) => {
-    const location = listing.location?.trim();
-    if (!location) return acc;
-    acc[location] = (acc[location] || 0) + 1;
-    return acc;
-  }, {});
+  const places = new Map();
+  listings.forEach((listing) => {
+    const key = placeKey(listing);
+    if (!key) return;
+    const place = places.get(key) || { name: listing.location.trim(), count: 0, listings: [] };
+    place.count += 1;
+    place.listings.push(listing);
+    places.set(key, place);
+  });
 
-  const rankedLocations = Object.entries(locationCounts).sort((a, b) => b[1] - a[1]);
+  const ranked = [...places.values()].sort((a, b) => b.count - a.count);
+  if (ranked.length === 0) return DEFAULT_REGIONAL_FOCUS;
 
-  if (rankedLocations.length === 0) {
-    return DEFAULT_REGIONAL_FOCUS;
-  }
-
-  const [topLocation, topCount] = rankedLocations[0];
-  const secondCount = rankedLocations[1]?.[1] || 0;
-  const delta = topCount - secondCount;
-
-  const topLocationListing = listings.find((listing) => listing.location?.trim() === topLocation);
+  const [top, next] = ranked;
+  const lead = top.count - (next?.count || 0);
 
   return {
     badge: "REGIONAL FOCUS",
-    title: `Top Listing Region: ${topLocation}`,
+    title: `Top Listing Region: ${top.name}`,
     description:
-      delta > 0
-        ? `${topLocation} leads with ${topCount} listings, ${delta} ahead of the next location.`
-        : `${topLocation} has ${topCount} listings and is tied with other regions.`,
-    imageUrl: getListingImageUrl(topLocationListing),
+      lead > 0
+        ? `${top.name} leads with ${plural(top.count, "listing")}, ${lead} ahead of the next location.`
+        : `${top.name} has ${plural(top.count, "listing")} and is tied with other regions.`,
+    imageUrl: top.listings.map(getListingImageUrl).find(Boolean) || null,
   };
 };

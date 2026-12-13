@@ -6,7 +6,7 @@
  *   badge: string,
  *   title: string,
  *   description: string,
- *   imageUrl: string,
+ *   imageUrl: string | null,
  *   onReview: () => void
  * }} props
  */
@@ -21,12 +21,12 @@ const RegionalFocusCard = ({
     className="relative flex flex-col justify-end overflow-hidden rounded-2xl shadow-sm"
     style={{ minHeight: 280 }}
   >
-    {/* Background image */}
-    <img
-      src={imageUrl}
-      alt="Regional focus"
-      className="absolute inset-0 h-full w-full object-cover"
-    />
+    {/* Background: the region's listing photo, or a plain green when there is none */}
+    {imageUrl ? (
+      <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+    ) : (
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-br from-primary to-green-900" />
+    )}
 
     {/* Dark gradient overlay */}
     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/10" />

@@ -1,22 +1,25 @@
 /**
  * The farmers an agent looks after, as rows of the agent's table.
  */
+import { formatShortDate } from "@/lib/farmerDashboard";
+import { formatCurrency } from "@/lib/orderUtils";
 
-const FARMER_STATUSES = ["verified", "processing", "pending"];
+/** What the table shows where the server doesn't say yet. */
+export const NOT_AVAILABLE = "—";
 
-const toFarmerStatus = (status) => {
-  const value = String(status || "pending").toLowerCase();
-  return FARMER_STATUSES.includes(value) ? value : "pending";
+/**
+ * Verified once FarmBridge has checked their ID; suspended when an admin
+ * turned their account off. Older replies may carry a status instead.
+ */
+const toFarmerStatus = (farmer) => {
+  if (farmer.isActive === false) return "suspended";
+  if (typeof farmer.isVerified === "boolean") return farmer.isVerified ? "verified" : "pending";
+  const status = String(farmer.status || "").toLowerCase();
+  return ["verified", "processing", "pending", "suspended"].includes(status) ? status : "pending";
 };
 
-/** "Mar 04, 2026"; today when no date is given. */
-export const formatRegistrationDate = (date) =>
-  new Date(date || Date.now()).toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
-
-const registeredOn = (farmer) => {
-  const date = farmer.registeredDate || farmer.createdAt || farmer.created_on;
-  return date ? formatRegistrationDate(date) : "Unknown";
-};
+/** "4 Mar 2026"; "Unknown" without a date. */
+export const formatRegistrationDate = (date) => formatShortDate(date) || "Unknown";
 
 /** The row for a farmer the agent has just registered. */
 export const normalizeFarmer = (payload, fallbackData) => {
@@ -25,11 +28,11 @@ export const normalizeFarmer = (payload, fallbackData) => {
   return {
     id: source.id || source._id || `temp-${Date.now()}`,
     name: source.fullName || source.name || fallbackData.fullName,
-    registeredDate: formatRegistrationDate(),
+    registeredDate: formatRegistrationDate(source.createdAt || new Date()),
     location: source.region || source.location || fallbackData.region,
-    status: toFarmerStatus(source.status),
+    status: toFarmerStatus(source),
     lastActivity: "Just now",
-    totalCommission: "₵0.00",
+    totalCommission: NOT_AVAILABLE,
     avatarUrl: source.profilePhotoUrl || source.avatarUrl || null,
   };
 };
@@ -42,13 +45,13 @@ export const normalizeFarmersList = (payload) => {
   return rawList.map((farmer, index) => {
     const source = farmer || {};
     return {
-      id: source.id || source._id || `farmer-${Date.now()}-${index}`,
+      id: source.id || source._id || `farmer-${index}`,
       name: source.fullName || source.name || "Unknown Farmer",
-      registeredDate: registeredOn(source),
+      registeredDate: formatRegistrationDate(source.registeredDate || source.createdAt || source.created_on),
       location: source.region || source.location || "Unknown Region",
-      status: toFarmerStatus(source.status),
-      lastActivity: source.lastActivity || source.updatedAt || source.lastSeen || "Recently active",
-      totalCommission: source.totalCommission || "₵0.00",
+      status: toFarmerStatus(source),
+      lastActivity: source.lastActivity ? formatRegistrationDate(source.lastActivity) : NOT_AVAILABLE,
+      totalCommission: source.totalCommission != null ? formatCurrency(source.totalCommission) : NOT_AVAILABLE,
       avatarUrl: source.profilePhotoUrl || source.avatarUrl || null,
     };
   });

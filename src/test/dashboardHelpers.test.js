@@ -52,8 +52,8 @@ describe("value helpers", () => {
 
   test("formatInteger and formatCurrency", () => {
     expect(formatInteger("12345")).toBe("12,345");
-    expect(formatCurrency(1234.5)).toBe("₵1,234.50");
-    expect(formatCurrency(null)).toBe("₵0.00");
+    expect(formatCurrency(1234.5)).toBe("GH₵1,234.50");
+    expect(formatCurrency(null)).toBe("GH₵0.00");
   });
 
   test("getIdentifier tries id, _id, userId then ownerId", () => {
@@ -81,6 +81,15 @@ describe("CSV download", () => {
     expect(csvEscape(3)).toBe('"3"');
   });
 
+  test("text a spreadsheet would run as a formula gets an apostrophe", () => {
+    expect(csvEscape('=HYPERLINK("http://x.test","click")')).toBe('"\'=HYPERLINK(""http://x.test"",""click"")"');
+    expect(csvEscape("+233 24 000 0000")).toBe(`"'+233 24 000 0000"`);
+    expect(csvEscape("-5")).toBe(`"'-5"`);
+    expect(csvEscape("@me")).toBe(`"'@me"`);
+    expect(csvEscape(-5)).toBe('"-5"');
+    expect(csvEscape("Ama Mensah")).toBe('"Ama Mensah"');
+  });
+
   test("triggerCsvDownload saves the rows under the given name", async () => {
     const blobs = [];
     window.URL.createObjectURL = vi.fn((blob) => {
@@ -96,24 +105,35 @@ describe("CSV download", () => {
     triggerCsvDownload("users.csv", ["Name", "Email"], [["Ama", "ama@x.test"]]);
 
     expect(click).toHaveBeenCalledTimes(1);
-    expect(await blobs[0].text()).toBe('"Name","Email"\n"Ama","ama@x.test"');
+    // Starts with the UTF-8 marker Excel looks for
+    const bytes = new Uint8Array(await blobs[0].arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder().decode(bytes.slice(3))).toBe('"Name","Email"\n"Ama","ama@x.test"');
     expect(window.URL.revokeObjectURL).toHaveBeenCalledWith("blob:csv");
   });
 });
 
 describe("admin dashboard figures", () => {
   test("reads the figures from whichever field the server used", () => {
-    expect(normalizeStatsPayload({ stats: { totalUsers: 1200, activeListings: 45, platformRevenue: 999.5 } })).toEqual([
+    expect(normalizeStatsPayload({ stats: { totalUsers: 1200, totalListings: 45, platformRevenue: 999.5 } })).toEqual([
       { id: "users", label: "Total Users", value: "1,200", icon: "users", trend: null, trendType: null },
-      { id: "listings", label: "Active Listings", value: "45", icon: "tag", trend: null, trendType: null },
-      { id: "revenue", label: "Platform Revenue", value: "₵999.50", icon: "dollar", trend: null, trendType: null },
+      { id: "listings", label: "Total Listings", value: "45", icon: "tag", trend: null, trendType: null },
+      { id: "revenue", label: "Platform Revenue", value: "GH₵999.50", icon: "dollar", trend: null, trendType: null },
     ]);
     expect(normalizeStatsPayload({ data: { stats: { users: 3, listings: 2, revenue: 1 } } }).map((s) => s.value)).toEqual([
       "3",
       "2",
-      "₵1.00",
+      "GH₵1.00",
     ]);
-    expect(normalizeStatsPayload(null).map((s) => s.value)).toEqual(["0", "0", "₵0.00"]);
+  });
+
+  test("a figure the server doesn't send says it isn't available, rather than 0", () => {
+    // What the server sends today: no revenue
+    const [users, listings, revenue] = normalizeStatsPayload({ stats: { totalUsers: 0, totalListings: 9, totalOrders: 4 } });
+    expect(users).toMatchObject({ value: "0", trend: null });
+    expect(listings).toMatchObject({ label: "Total Listings", value: "9" });
+    expect(revenue).toMatchObject({ value: "—", trend: "Not available yet" });
+    expect(normalizeStatsPayload(null).map((s) => s.value)).toEqual(["—", "—", "—"]);
   });
 
   test("extractUsers finds the list in any of the usual shapes", () => {
@@ -131,7 +151,7 @@ describe("admin dashboard figures", () => {
       name: "Ama",
       email: "a@x.test",
       role: "FARMER",
-      dateJoined: new Date("2026-03-04T10:00:00Z").toLocaleDateString(),
+      dateJoined: "4 Mar 2026",
       status: "active",
     });
     expect(normalizeUser({ status: "SUSPENDED" }, 4)).toEqual({
@@ -192,8 +212,23 @@ describe("admin regional focus", () => {
 
   test("says when the top locations are tied", () => {
     expect(buildRegionalFocusFromListings([{ location: "Ho" }, { location: "Accra" }]).description).toBe(
-      "Ho has 1 listings and is tied with other regions.",
+      "Ho has 1 listing and is tied with other regions.",
     );
+  });
+
+  test("counts a place however it's capitalised, and finds a photo among its listings", () => {
+    const focus = buildRegionalFocusFromListings([
+      { location: "Kumasi" },
+      { location: "kumasi", images: [{ imageUrl: "https://img.test/k.jpg", isPrimary: true }] },
+      { location: "Tamale" },
+    ]);
+    expect(focus.title).toBe("Top Listing Region: Kumasi");
+    expect(focus.description).toBe("Kumasi leads with 2 listings, 1 ahead of the next location.");
+    expect(focus.imageUrl).toBe("https://img.test/k.jpg");
+  });
+
+  test("has no photo when none of the place's listings has one", () => {
+    expect(buildRegionalFocusFromListings([{ location: "Ho" }]).imageUrl).toBeNull();
   });
 
   test("falls back when no listing has a location", () => {
@@ -205,35 +240,45 @@ describe("admin regional focus", () => {
     expect(getListingImageUrl({ images: ["https://img.test/a.jpg"] })).toBe("https://img.test/a.jpg");
     expect(getListingImageUrl({ images: [{ url: "https://img.test/b.jpg" }] })).toBe("https://img.test/b.jpg");
     expect(getListingImageUrl({ imageUrl: "https://img.test/c.jpg" })).toBe("https://img.test/c.jpg");
-    expect(getListingImageUrl({ images: [{ imageUrl: "https://img.test/d.jpg" }] })).toBeNull();
+    expect(getListingImageUrl({ images: [{ imageUrl: "https://img.test/d.jpg" }] })).toBe("https://img.test/d.jpg");
+    expect(getListingImageUrl({ images: [] })).toBeNull();
   });
 });
 
 describe("agent's farmers", () => {
-  test("normalizeFarmersList turns each farmer into a table row", () => {
-    const [ama, unknown] = normalizeFarmersList({
+  test("normalizeFarmersList turns each farmer the server sends into a table row", () => {
+    const [ama, kofi, esi] = normalizeFarmersList({
       farmers: [
-        { id: "f1", fullName: "Ama", createdAt: "2026-03-04T10:00:00Z", region: "Ashanti", status: "VERIFIED", profilePhotoUrl: "p.jpg" },
-        { status: "odd" },
+        { id: "f1", fullName: "Ama", createdAt: "2026-03-04T10:00:00Z", region: "Ashanti", isVerified: true, isActive: true },
+        { id: "f2", fullName: "Kofi", createdAt: "2026-05-01T10:00:00Z", region: "Volta", isVerified: false, isActive: true },
+        { id: "f3", fullName: "Esi", isVerified: true, isActive: false },
       ],
     });
     expect(ama).toEqual({
       id: "f1",
       name: "Ama",
-      registeredDate: "Mar 04, 2026",
+      registeredDate: "4 Mar 2026",
       location: "Ashanti",
       status: "verified",
-      lastActivity: "Recently active",
-      totalCommission: "₵0.00",
+      lastActivity: "—",
+      totalCommission: "—",
+      avatarUrl: null,
+    });
+    expect(kofi.status).toBe("pending");
+    expect(esi).toMatchObject({ status: "suspended", registeredDate: "Unknown", location: "Unknown Region" });
+  });
+
+  test("uses activity, commission and an older status field when they're sent", () => {
+    const [farmer] = normalizeFarmersList([
+      { id: "f1", status: "PROCESSING", lastActivity: "2026-12-10T08:00:00Z", totalCommission: 1250, profilePhotoUrl: "p.jpg" },
+    ]);
+    expect(farmer).toMatchObject({
+      status: "processing",
+      lastActivity: "10 Dec 2026",
+      totalCommission: "GH₵1,250.00",
       avatarUrl: "p.jpg",
     });
-    expect(unknown).toMatchObject({
-      name: "Unknown Farmer",
-      registeredDate: "Unknown",
-      location: "Unknown Region",
-      status: "pending",
-    });
-    expect(unknown.id).toMatch(/^farmer-\d+-1$/);
+    expect(normalizeFarmersList([{ status: "odd" }])[0]).toMatchObject({ status: "pending", name: "Unknown Farmer" });
   });
 
   test("normalizeFarmersList finds the list in any of the usual shapes", () => {
@@ -246,14 +291,14 @@ describe("agent's farmers", () => {
   test("normalizeFarmer makes a row for a farmer just registered", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-13T10:00:00Z"));
-    expect(normalizeFarmer({ farmer: { id: "f9", fullName: "Kofi", status: "PROCESSING" } }, { fullName: "x", region: "Volta" })).toEqual({
+    expect(normalizeFarmer({ farmer: { id: "f9", fullName: "Kofi", isVerified: false } }, { fullName: "x", region: "Volta" })).toEqual({
       id: "f9",
       name: "Kofi",
-      registeredDate: "Dec 13, 2026",
+      registeredDate: "13 Dec 2026",
       location: "Volta",
-      status: "processing",
+      status: "pending",
       lastActivity: "Just now",
-      totalCommission: "₵0.00",
+      totalCommission: "—",
       avatarUrl: null,
     });
     expect(normalizeFarmer(null, { fullName: "Esi", region: "Ho" })).toMatchObject({ name: "Esi", location: "Ho", status: "pending" });

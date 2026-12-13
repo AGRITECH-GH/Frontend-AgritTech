@@ -2,38 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { adminService, listingsService } from "@/lib";
 import { logger } from "@/lib/logger";
 
-// ---------------------------------------------------------------------------
-// Defaults shown until the API responds
-// ---------------------------------------------------------------------------
-
-const DEFAULT_STATS = [
-  {
-    id: "users",
-    label: "Total Users",
-    value: "0",
-    icon: "users",
-    trend: null,
-    trendType: null,
-  },
-  {
-    id: "listings",
-    label: "Active Listings",
-    value: "0",
-    icon: "tag",
-    trend: null,
-    trendType: null,
-  },
-  {
-    id: "revenue",
-    label: "Platform Revenue",
-    value: "₵0.00",
-    icon: "dollar",
-    trend: null,
-    trendType: null,
-  },
-];
-
 import {
+  DEFAULT_STATS,
   normalizeStatsPayload,
   extractUsers,
   normalizeUser,

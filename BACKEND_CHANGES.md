@@ -391,6 +391,31 @@ says how, so the workaround can be removed once the backend is fixed.
   It also counts only the farmer's own items in a shared basket, from
   `items[].listing.seller.id`, which is already sent.
 
+### 32. Admin stats have no revenue and count every listing
+
+- **Where:** `getDashboardStats` in `src/controllers/adminController.js`
+- **Problem:** the stats are `totalUsers`, `totalListings`, `totalOrders`
+  and `totalBarterRequests`. There is no revenue figure, and
+  `totalListings` counts drafts, paused and sold-out listings too, so the
+  dashboard can't show "active listings" or "platform revenue".
+- **Change:** add `activeListings` (status `ACTIVE`) and a revenue figure,
+  e.g. the sum of successful payments, or the platform's commission on
+  them once that exists.
+- **Frontend today:** shows "Total Listings" from `totalListings`, and
+  "Platform Revenue" as "—" with "Not available yet". It reads
+  `activeListings` and `platformRevenue` as soon as they're sent.
+
+### 33. An agent's farmers come without activity or commission
+
+- **Where:** `getMyFarmers` in `src/controllers/agentController.js`
+- **Problem:** each farmer carries `isVerified`, `isActive` and their
+  listings, but nothing about when they were last active or what
+  commission the agent has earned on their sales.
+- **Change:** add `lastActivity` (e.g. latest listing update or order) and
+  `totalCommission` per farmer, and `profilePhotoUrl` to the `select`.
+- **Frontend today:** shows both as "—" with "Not available yet", and
+  formats them as soon as they're sent.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the
