@@ -1,12 +1,13 @@
 /**
- * Acceptance tests for the admin's overview: the three figures, the weekly
- * listings chart, the regional focus card, the users table and the report
- * download.
+ * Acceptance tests for the admin overview: the three figures, the weekly
+ * new-listings chart, the regional focus card, the newest users (searched
+ * and paged by the server, with a switch that saves) and the report.
  */
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { adminService, listingsService } from "@/lib";
+import { useAuth } from "@/context/useAuth";
 import { triggerCsvDownload } from "@/lib/csvDownload";
 import AdminDashboard from "@/pages/AdminDashboard";
 
@@ -19,23 +20,33 @@ vi.mock("@/lib", async (importOriginal) => ({
   },
   listingsService: { getListings: vi.fn() },
 }));
+vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/lib/csvDownload", () => ({ triggerCsvDownload: vi.fn() }));
 vi.mock("@/components/admin/AdminLayout", () => ({
   default: ({ children }) => <div>{children}</div>,
 }));
-vi.mock("@/components/admin/ListingActivityChart", () => ({
-  default: ({ data }) => (
-    <ul aria-label="Listing activity">
-      {data.map((d) => (
-        <li key={d.day}>{`${d.day} ${d.current}/${d.previous}`}</li>
-      ))}
-    </ul>
-  ),
-}));
+vi.mock("@/components/admin/ListingActivityChart", async () => {
+  const { hasListingActivity } = await import("@/lib/adminDashboard");
+  return {
+    default: ({ data }) => (
+      <section>
+        <h2>New listings: this week vs last week</h2>
+        <ul aria-label="New listings">
+          {data.map((d) => (
+            <li key={d.day}>{`${d.day} ${d.current}/${d.previous}`}</li>
+          ))}
+        </ul>
+        {!hasListingActivity(data) && (
+          <p>No new listings in the last two weeks.</p>
+        )}
+      </section>
+    ),
+  };
+});
 
 const USERS = [
   {
-    id: 1,
+    id: "u1",
     fullName: "John Doe",
     email: "john@farm.gh",
     role: "FARMER",
@@ -43,34 +54,58 @@ const USERS = [
     createdAt: "2026-12-01T10:00:00Z",
   },
   {
-    id: 2,
+    id: "u2",
     fullName: "Anne Smith",
     email: "anne@farm.gh",
     role: "BUYER",
     isActive: true,
   },
   {
-    id: 3,
+    id: "u3",
     fullName: "Robert King",
     email: "robert@farm.gh",
     role: "FARMER",
     isActive: false,
   },
   {
-    id: 4,
+    id: "u4",
     fullName: "Grace Mensah",
     email: "grace@agri.gh",
     role: "AGENT",
     isActive: true,
   },
   {
-    id: 5,
+    id: "u5",
     fullName: "Kofi Asante",
     email: "kofi@farm.gh",
     role: "FARMER",
     isActive: true,
   },
+  {
+    id: "me",
+    fullName: "Admin Person",
+    email: "admin@farm.gh",
+    role: "ADMIN",
+    isActive: true,
+  },
 ];
+
+/** A stand-in for the server: searches names and emails, and pages. */
+const usersServer = ({ search, page = 1, limit = 20 }) => {
+  const q = (search || "").toLowerCase();
+  const found = USERS.filter(
+    (u) => !q || u.fullName.toLowerCase().includes(q) || u.email.includes(q),
+  );
+  return Promise.resolve({
+    users: found.slice((page - 1) * limit, page * limit),
+    pagination: {
+      page,
+      limit,
+      total: found.length,
+      totalPages: Math.ceil(found.length / limit),
+    },
+  });
+};
 
 const LISTINGS = [
   { id: "l1", location: "Kumasi", createdAt: new Date().toISOString() },
@@ -78,58 +113,66 @@ const LISTINGS = [
   { id: "l3", location: "Tamale", createdAt: "2020-01-01T00:00:00Z" },
 ];
 
+const Where = () => {
+  const location = useLocation();
+  return <p>{`${location.pathname}${location.search}`}</p>;
+};
+
 const renderPage = () =>
   render(
     <MemoryRouter initialEntries={["/admin"]}>
       <Routes>
         <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/admin/users" element={<p>Users page</p>} />
-        <Route path="/admin/listings" element={<p>Listings page</p>} />
-        <Route path="/admin/revenue" element={<p>Revenue page</p>} />
+        <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
 
 const loaded = () =>
-  screen.findByRole("heading", { level: 1, name: "Admin System Overview" });
-const tableText = () => screen.getByRole("table").textContent;
+  screen.findByRole("button", { name: /View Total users details/ });
+const usersLoaded = () => screen.findByRole("table");
+const userRows = () =>
+  within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const names = () => userRows().map((row) => row.querySelector("p").textContent);
+const usersCard = () => screen.getByRole("region", { name: "Newest users" });
 
 beforeEach(() => {
+  useAuth.mockReturnValue({ user: { id: "me", role: "ADMIN" } });
   adminService.getDashboardStats.mockResolvedValue({
     stats: { totalUsers: 1234, totalListings: 56 },
   });
-  adminService.getAllUsers.mockResolvedValue({ users: USERS });
+  adminService.getAllUsers.mockImplementation(usersServer);
+  adminService.updateUser.mockResolvedValue({});
   listingsService.getListings.mockResolvedValue({ listings: LISTINGS });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
   console.error.mockRestore?.();
 });
 
-test("shows a placeholder, then the three figures", async () => {
+test("is titled plainly, and shows a placeholder, then the three figures", async () => {
   renderPage();
-  expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Admin overview" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/real-time/i)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("status", { name: "Loading overview" }),
+  ).toBeInTheDocument();
   await loaded();
 
-  expect(adminService.getAllUsers).toHaveBeenCalledWith({
-    page: 1,
-    limit: 200,
-  });
-  expect(listingsService.getListings).toHaveBeenCalledWith({
-    page: 1,
-    limit: 200,
-  });
   expect(
-    screen.getByRole("button", { name: "View Total Users details" }),
-  ).toHaveTextContent("Total Users1,234");
+    screen.getByRole("button", { name: "View Total users details" }),
+  ).toHaveTextContent("Total users1,234");
   expect(
-    screen.getByRole("button", { name: "View Total Listings details" }),
-  ).toHaveTextContent("Total Listings56");
+    screen.getByRole("button", { name: "View Total listings details" }),
+  ).toHaveTextContent("Total listings56");
   expect(
-    screen.getByRole("button", { name: "View Platform Revenue details" }),
-  ).toHaveTextContent("Platform Revenue—Not available yet");
+    screen.getByRole("button", { name: "View Platform revenue details" }),
+  ).toHaveTextContent("Platform revenue—Not available yet");
 });
 
 test("each figure opens its page", async () => {
@@ -138,9 +181,25 @@ test("each figure opens its page", async () => {
   await loaded();
 
   await user.click(
-    screen.getByRole("button", { name: "View Platform Revenue details" }),
+    screen.getByRole("button", { name: "View Platform revenue details" }),
   );
-  expect(screen.getByText("Revenue page")).toBeInTheDocument();
+  expect(screen.getByText("/admin/revenue")).toBeInTheDocument();
+});
+
+test("has no date range, Filter or Export buttons that do nothing", async () => {
+  renderPage();
+  await loaded();
+  await usersLoaded();
+
+  expect(
+    screen.queryByRole("button", { name: /Last 30 Days/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Filter" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Export" }),
+  ).not.toBeInTheDocument();
 });
 
 test("charts this week's and last week's new listings", async () => {
@@ -149,13 +208,15 @@ test("charts this week's and last week's new listings", async () => {
 
   const today = (new Date().getDay() + 6) % 7;
   const days = within(
-    screen.getByRole("list", { name: "Listing activity" }),
+    screen.getByRole("list", { name: "New listings" }),
   ).getAllByRole("listitem");
-  expect(days).toHaveLength(7);
   expect(days[today]).toHaveTextContent("2/0");
+  expect(
+    screen.queryByText("No new listings in the last two weeks."),
+  ).not.toBeInTheDocument();
 });
 
-test("the regional card names the place with most listings, and Review fills the search with it", async () => {
+test("the regional card names the busiest place and opens its listings", async () => {
   const user = userEvent.setup();
   renderPage();
   await loaded();
@@ -163,169 +224,248 @@ test("the regional card names the place with most listings, and Review fills the
   expect(
     screen.getByRole("heading", {
       level: 3,
-      name: "Top Listing Region: Kumasi",
+      name: "Kumasi has the most listings",
     }),
   ).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "See Kumasi listings" }));
   expect(
-    screen.getByText(
-      "Kumasi leads with 2 listings, 1 ahead of the next location.",
-    ),
+    screen.getByText("/admin/listings?location=Kumasi"),
   ).toBeInTheDocument();
+});
 
-  await user.click(screen.getByRole("button", { name: "Review Region Data" }));
-  expect(
-    screen.getByRole("searchbox", { name: "Search users or listings" }),
-  ).toHaveValue("Kumasi");
-  expect(screen.getByText(/Showing/)).toHaveTextContent(
-    "Showing 1 to 0 of 0 users",
+test("lists the newest users five at a time, from the server", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await usersLoaded();
+
+  expect(adminService.getAllUsers).toHaveBeenCalledWith(
+    expect.objectContaining({ page: 1, limit: 5 }),
+  );
+  expect(names()).toEqual([
+    "John Doe",
+    "Anne Smith",
+    "Robert King",
+    "Grace Mensah",
+    "Kofi Asante",
+  ]);
+  expect(userRows()[0]).toHaveTextContent("1 Dec 2026");
+  expect(within(usersCard()).getByText(/Showing/)).toHaveTextContent(
+    "Showing 1–5 of 6 users",
+  );
+
+  await user.click(within(usersCard()).getByRole("button", { name: "Next" }));
+  await waitFor(() => expect(names()).toEqual(["Admin Person"]));
+  expect(within(usersCard()).getByText(/Showing/)).toHaveTextContent(
+    "Showing 6–6 of 6 users",
   );
 });
 
-test("lists users three at a time", async () => {
+test("searches users by name or email once typing pauses", async () => {
   const user = userEvent.setup();
   renderPage();
-  await loaded();
-
-  expect(tableText()).toContain("John Doe");
-  expect(tableText()).toContain("1 Dec 2026");
-  expect(tableText()).not.toContain("Grace Mensah");
-  expect(screen.getByText(/Showing/)).toHaveTextContent(
-    "Showing 1 to 3 of 5 users",
-  );
-  expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-
-  await user.click(screen.getByRole("button", { name: "Next" }));
-  expect(tableText()).toContain("Grace Mensah");
-  expect(screen.getByText(/Showing/)).toHaveTextContent(
-    "Showing 4 to 5 of 5 users",
-  );
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-});
-
-test("searches users by name, email or role, from page 1", async () => {
-  const user = userEvent.setup();
-  renderPage();
-  await loaded();
-  await user.click(screen.getByRole("button", { name: "Next" }));
+  await usersLoaded();
 
   await user.type(
-    screen.getByRole("searchbox", { name: "Search users or listings" }),
-    "agent",
+    within(usersCard()).getByRole("searchbox", { name: "Search users" }),
+    "grace",
   );
-  expect(screen.getByText(/Showing/)).toHaveTextContent(
-    "Showing 1 to 1 of 1 users",
+  await waitFor(() => expect(names()).toEqual(["Grace Mensah"]));
+  expect(adminService.getAllUsers).toHaveBeenLastCalledWith(
+    expect.objectContaining({ search: "grace", page: 1 }),
   );
-  expect(tableText()).toContain("Grace Mensah");
-
-  await user.clear(screen.getByRole("searchbox"));
-  await user.type(screen.getByRole("searchbox"), "robert@");
-  expect(tableText()).toContain("Robert King");
-  expect(screen.getByText(/Showing/)).toHaveTextContent("of 1 users");
-});
-
-test("the eye button searches for that user", async () => {
-  const user = userEvent.setup();
-  renderPage();
-  await loaded();
-
-  await user.click(screen.getAllByRole("button", { name: "View user" })[1]);
-  expect(screen.getByRole("searchbox")).toHaveValue("anne@farm.gh");
-  expect(screen.getByText(/Showing/)).toHaveTextContent("of 1 users");
-});
-
-test("the switch flips a user's status on screen only", async () => {
-  const user = userEvent.setup();
-  renderPage();
-  await loaded();
-
-  const first = screen.getAllByRole("switch")[0];
-  expect(first).toBeChecked();
-  await user.click(first);
-
-  expect(screen.getAllByRole("switch")[0]).not.toBeChecked();
   expect(
-    within(screen.getAllByRole("row")[1]).getByText("Suspended"),
+    within(usersCard()).queryByRole("button", { name: "Next" }),
+  ).not.toBeInTheDocument();
+});
+
+test("says when no user matches, with a way back", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await usersLoaded();
+
+  await user.type(within(usersCard()).getByRole("searchbox"), "zzz");
+  expect(
+    await within(usersCard()).findByText(/No users match “zzz”/),
   ).toBeInTheDocument();
-  expect(adminService.updateUser).not.toHaveBeenCalled();
+
+  await user.click(
+    within(usersCard()).getByRole("button", { name: "Clear search" }),
+  );
+  await waitFor(() => expect(names()).toHaveLength(5));
+  expect(within(usersCard()).getByRole("searchbox")).toHaveValue("");
 });
 
-test("the date button cycles its label without reloading anything", async () => {
+test("each user opens on the users page, and Manage all users goes there", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await usersLoaded();
+
+  expect(
+    within(usersCard()).getByRole("link", { name: "Manage all users" }),
+  ).toHaveAttribute("href", "/admin/users");
+  await user.click(screen.getByRole("link", { name: "Open Anne Smith" }));
+  expect(screen.getByText("/admin/users?q=anne%40farm.gh")).toBeInTheDocument();
+});
+
+test("the switch saves the user's status", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await usersLoaded();
+
+  await user.click(screen.getByRole("button", { name: "Suspend John Doe" }));
+
+  expect(adminService.updateUser).toHaveBeenCalledWith("u1", {
+    isActive: false,
+  });
+  expect(await within(usersCard()).findByRole("status")).toHaveTextContent(
+    "User account disabled successfully.",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Reactivate Robert King" }),
+  );
+  expect(adminService.updateUser).toHaveBeenLastCalledWith("u3", {
+    isActive: true,
+  });
+});
+
+test("a failed save says why and leaves the user as they were", async () => {
+  const user = userEvent.setup();
+  adminService.updateUser.mockRejectedValue(new Error("Could not update user"));
+  renderPage();
+  await usersLoaded();
+
+  await user.click(screen.getByRole("button", { name: "Suspend John Doe" }));
+
+  expect(await within(usersCard()).findByRole("alert")).toHaveTextContent(
+    "Could not update user",
+  );
+  expect(userRows()[0]).toHaveTextContent("Active");
+});
+
+test("your own account can't be switched off", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await usersLoaded();
+  await user.click(within(usersCard()).getByRole("button", { name: "Next" }));
+
+  expect(
+    await screen.findByRole("button", {
+      name: "You can't suspend your own account",
+    }),
+  ).toBeDisabled();
+});
+
+test("Download report saves a dated CSV of the figures, chart, region and searched users", async () => {
   const user = userEvent.setup();
   renderPage();
   await loaded();
+  await usersLoaded();
+  await user.type(within(usersCard()).getByRole("searchbox"), "farm.gh");
+  await waitFor(() =>
+    expect(adminService.getAllUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "farm.gh" }),
+    ),
+  );
 
-  const range = screen.getByRole("button", { name: "Last 30 Days" });
-  await user.click(range);
-  expect(range).toHaveTextContent("This Month");
-  await user.click(range);
-  await user.click(range);
-  expect(range).toHaveTextContent("Last 7 Days");
-  expect(adminService.getDashboardStats).toHaveBeenCalledTimes(1);
-});
+  await user.click(screen.getByRole("button", { name: "Download report" }));
 
-test("Generate Report downloads a CSV of the figures, chart, region and matching users", async () => {
-  const user = userEvent.setup();
-  renderPage();
-  await loaded();
-  await user.type(screen.getByRole("searchbox"), "farmer");
-
-  await user.click(screen.getByRole("button", { name: "Generate Report" }));
-
+  await waitFor(() => expect(triggerCsvDownload).toHaveBeenCalled());
   const [filename, header, rows] = triggerCsvDownload.mock.calls[0];
-  expect(filename).toBe("admin_dashboard_report.csv");
+  expect(filename).toMatch(/^farmbridge-admin-report-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(header).toEqual(["Section", "Value"]);
-  expect(rows).toContainEqual(["Date range", "Last 30 Days"]);
-  expect(rows).toContainEqual(["Total Users", "1,234"]);
-  expect(rows).toContainEqual(["Regional Focus", "Top Listing Region: Kumasi"]);
+  expect(adminService.getAllUsers).toHaveBeenLastCalledWith({
+    search: "farm.gh",
+    page: 1,
+    limit: 200,
+  });
+  expect(rows).toContainEqual(["Total users", "1,234"]);
+  expect(rows).toContainEqual([
+    "Regional focus",
+    "Kumasi has the most listings",
+  ]);
   expect(rows).toContainEqual([
     "John Doe",
     "john@farm.gh",
     "FARMER",
-    "active",
+    "Active",
     "1 Dec 2026",
   ]);
-  expect(rows.filter((row) => row[2] === "FARMER")).toHaveLength(3);
-  expect(rows.some((row) => row[0] === "Anne Smith")).toBe(false);
+  expect(
+    rows.filter((row) => String(row[1]).endsWith("@farm.gh")),
+  ).toHaveLength(5);
+  expect(rows.some((row) => row[0] === "Date range")).toBe(false);
 });
 
-test("the Filter and Export buttons do nothing", async () => {
+test("explains plainly when neither the figures nor the listings load, and tries again", async () => {
   const user = userEvent.setup();
+  adminService.getDashboardStats.mockRejectedValueOnce(new Error("down"));
+  listingsService.getListings.mockRejectedValueOnce(new Error("down"));
   renderPage();
-  await loaded();
 
-  await user.click(screen.getByRole("button", { name: "Filter" }));
-  await user.click(screen.getByRole("button", { name: "Export" }));
-  expect(triggerCsvDownload).not.toHaveBeenCalled();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "We couldn't load the figures or listings. Check your connection and try again.",
+  );
+  expect(
+    screen.getByRole("button", { name: "View Total users details" }),
+  ).toHaveTextContent("Couldn't load");
+
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "View Total users details" }),
+    ).toHaveTextContent("1,234"),
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("says so when nothing could be loaded", async () => {
-  adminService.getDashboardStats.mockRejectedValue(new Error("down"));
-  adminService.getAllUsers.mockRejectedValue(new Error("down"));
-  listingsService.getListings.mockRejectedValue(new Error("down"));
+test("says which part didn't load when the other did", async () => {
+  listingsService.getListings.mockRejectedValueOnce(new Error("down"));
   renderPage();
   await loaded();
 
   expect(
-    screen.getByText("Failed to load admin dashboard data."),
+    screen.getByText(
+      "Listings couldn't be loaded, so the chart and regional focus are empty.",
+    ),
   ).toBeInTheDocument();
   expect(
     screen.getByRole("heading", {
       level: 3,
-      name: "No regional listing activity yet",
+      name: "Listings couldn't be loaded",
     }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /See .* listings/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByText("No new listings in the last two weeks."),
   ).toBeInTheDocument();
 });
 
-test("a failed source leaves the others in place, silently", async () => {
-  adminService.getAllUsers.mockRejectedValue(new Error("down"));
+test("says when the users couldn't be loaded, and tries again", async () => {
+  const user = userEvent.setup();
+  adminService.getAllUsers.mockRejectedValueOnce(new Error("down"));
   renderPage();
-  await loaded();
 
-  expect(
-    screen.queryByText("Failed to load admin dashboard data."),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "View Total Users details" }),
-  ).toHaveTextContent("1,234");
-  expect(screen.getByText(/Showing/)).toHaveTextContent("of 0 users");
+  const alert = await within(
+    await screen.findByRole("region", { name: "Newest users" }),
+  ).findByRole("alert");
+  expect(alert).toHaveTextContent(
+    "We couldn't load the users. Check your connection and try again.",
+  );
+
+  await user.click(within(alert).getByRole("button", { name: "Try again" }));
+  await usersLoaded();
+  expect(names()).toHaveLength(5);
+});
+
+test("says when there are no users yet", async () => {
+  adminService.getAllUsers.mockResolvedValue({
+    users: [],
+    pagination: { total: 0, totalPages: 0 },
+  });
+  renderPage();
+
+  expect(await screen.findByText("No users yet.")).toBeInTheDocument();
 });

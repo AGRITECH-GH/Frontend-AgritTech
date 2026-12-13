@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminListingsSkeleton from "@/components/admin/AdminListingsSkeleton";
 import AdminListingsHeader from "@/components/admin/listings/AdminListingsHeader";
@@ -29,7 +30,8 @@ const ListingsResults = ({ page }) => {
 };
 
 const AdminListings = () => {
-  const page = useAdminListings();
+  const [searchParams] = useSearchParams();
+  const page = useAdminListings({ initialLocation: searchParams.get("location") || "" });
   const { categories } = useCategories();
 
   return (

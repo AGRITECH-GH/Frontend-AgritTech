@@ -1,104 +1,83 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { adminService, listingsService } from "@/lib";
 import { logger } from "@/lib/logger";
 import {
   DEFAULT_CHART_DATA,
   DEFAULT_REGIONAL_FOCUS,
   DEFAULT_STATS,
+  FAILED_REGIONAL_FOCUS,
+  FAILED_STATS,
   buildChartDataFromListings,
   buildRegionalFocusFromListings,
-  extractUsers,
   normalizeStatsPayload,
-  normalizeUser,
 } from "@/lib/adminDashboard";
 
-const LOAD_ERROR = "Failed to load admin dashboard data.";
-
 /**
- * The overview's figures, users, chart and regional focus. Each source
- * that fails falls back to its default; the error shows only when all do.
+ * The overview's figures, and the chart and regional focus built from the
+ * newest listings. Says which of the two failed; `failed` when both did.
  */
 export function useAdminDashboardData() {
   const [stats, setStats] = useState(DEFAULT_STATS);
   const [chartData, setChartData] = useState(DEFAULT_CHART_DATA);
   const [regionalFocus, setRegionalFocus] = useState(DEFAULT_REGIONAL_FOCUS);
-  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [statsFailed, setStatsFailed] = useState(false);
+  const [listingsFailed, setListingsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
-    const fetchAdminData = async () => {
+    const fetchOverview = async () => {
       setLoading(true);
-      setError(null);
+      const [statsResult, listingsResult] = await Promise.allSettled([
+        adminService.getDashboardStats(),
+        listingsService.getListings({ page: 1, limit: 200 }),
+      ]);
+      if (cancelled) return;
 
-      try {
-        const [statsResult, usersResult, listingsResult] =
-          await Promise.allSettled([
-            adminService.getDashboardStats(),
-            adminService.getAllUsers({ page: 1, limit: 200 }),
-            listingsService.getListings({ page: 1, limit: 200 }),
-          ]);
+      if (statsResult.status === "fulfilled") {
+        setStats(normalizeStatsPayload(statsResult.value));
+      } else {
+        logger.error("Failed to fetch admin stats:", statsResult.reason);
+        setStats(FAILED_STATS);
+      }
 
-        if (cancelled) return;
-
-        if (statsResult.status === "fulfilled") {
-          setStats(normalizeStatsPayload(statsResult.value));
-        } else {
-          logger.error("Failed to fetch admin stats:", statsResult.reason);
-          setStats(DEFAULT_STATS);
-        }
-
-        if (usersResult.status === "fulfilled") {
-          setUsers(extractUsers(usersResult.value).map(normalizeUser));
-        } else {
-          logger.error("Failed to fetch admin users:", usersResult.reason);
-          setUsers([]);
-        }
-
-        const listings =
-          listingsResult.status === "fulfilled" &&
-          Array.isArray(listingsResult.value?.listings)
-            ? listingsResult.value.listings
-            : [];
-        if (listingsResult.status !== "fulfilled") {
-          logger.error(
-            "Failed to fetch listings for admin activity:",
-            listingsResult.reason,
-          );
-        }
-
+      if (listingsResult.status === "fulfilled") {
+        const listings = Array.isArray(listingsResult.value?.listings)
+          ? listingsResult.value.listings
+          : [];
         setChartData(buildChartDataFromListings(listings));
         setRegionalFocus(buildRegionalFocusFromListings(listings));
-
-        if (
-          [statsResult, usersResult, listingsResult].every(
-            (result) => result.status !== "fulfilled",
-          )
-        ) {
-          setError(LOAD_ERROR);
-        }
-      } catch (err) {
-        logger.error("Failed to fetch admin dashboard data:", err);
-        if (!cancelled) {
-          setError(err.message || LOAD_ERROR);
-          setStats(DEFAULT_STATS);
-          setUsers([]);
-          setChartData(DEFAULT_CHART_DATA);
-          setRegionalFocus(DEFAULT_REGIONAL_FOCUS);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+      } else {
+        logger.error(
+          "Failed to fetch listings for admin activity:",
+          listingsResult.reason,
+        );
+        setChartData(DEFAULT_CHART_DATA);
+        setRegionalFocus(FAILED_REGIONAL_FOCUS);
       }
+
+      setStatsFailed(statsResult.status === "rejected");
+      setListingsFailed(listingsResult.status === "rejected");
+      setLoading(false);
     };
 
-    fetchAdminData();
+    fetchOverview();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  return { stats, chartData, regionalFocus, users, setUsers, loading, error };
+  return {
+    stats,
+    chartData,
+    regionalFocus,
+    loading,
+    statsFailed,
+    listingsFailed,
+    failed: statsFailed && listingsFailed,
+    retry: useCallback(() => setAttempt((count) => count + 1), []),
+  };
 }

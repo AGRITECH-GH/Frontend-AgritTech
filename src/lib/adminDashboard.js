@@ -14,7 +14,8 @@ export { formatCurrency };
 const NOT_AVAILABLE = { value: "—", trend: "Not available yet" };
 
 /** A figure the server sent, or "—" with a note when it sent none. */
-const figure = (value, format) => (value == null ? NOT_AVAILABLE : { value: format(value), trend: null });
+const figure = (value, format) =>
+  value == null ? NOT_AVAILABLE : { value: format(value), trend: null };
 
 /**
  * The three figures at the top. The server counts every listing, whatever
@@ -23,52 +24,53 @@ const figure = (value, format) => (value == null ? NOT_AVAILABLE : { value: form
 export const normalizeStatsPayload = (response) => {
   const payload = response?.stats || response?.data?.stats || response || {};
 
-  const totalUsers = payload.totalUsers ?? payload.users ?? payload.userCount ?? payload.totalUser;
-  const listings = payload.totalListings ?? payload.listings ?? payload.listingCount;
-  const revenue = payload.platformRevenue ?? payload.revenue ?? payload.totalRevenue ?? payload.grossRevenue;
+  const totalUsers =
+    payload.totalUsers ??
+    payload.users ??
+    payload.userCount ??
+    payload.totalUser;
+  const listings =
+    payload.totalListings ?? payload.listings ?? payload.listingCount;
+  const revenue =
+    payload.platformRevenue ??
+    payload.revenue ??
+    payload.totalRevenue ??
+    payload.grossRevenue;
 
   return [
-    { id: "users", label: "Total Users", icon: "users", trendType: null, ...figure(totalUsers, formatInteger) },
-    { id: "listings", label: "Total Listings", icon: "tag", trendType: null, ...figure(listings, formatInteger) },
-    { id: "revenue", label: "Platform Revenue", icon: "dollar", trendType: null, ...figure(revenue, formatCurrency) },
+    {
+      id: "users",
+      label: "Total users",
+      icon: "users",
+      trendType: null,
+      ...figure(totalUsers, formatInteger),
+    },
+    {
+      id: "listings",
+      label: "Total listings",
+      icon: "tag",
+      trendType: null,
+      ...figure(listings, formatInteger),
+    },
+    {
+      id: "revenue",
+      label: "Platform revenue",
+      icon: "dollar",
+      trendType: null,
+      ...figure(revenue, formatCurrency),
+    },
   ];
 };
 
 /** The figures shown until the server answers. */
 export const DEFAULT_STATS = normalizeStatsPayload({});
 
-export const extractUsers = (response) => {
-  if (Array.isArray(response)) return response;
-  if (!response || typeof response !== "object") return [];
-
-  const candidates = [response.users, response.items, response.data?.users, response.data?.items, response.data];
-
-  return candidates.find(Array.isArray) || [];
-};
-
-export const normalizeUser = (user, index) => {
-  const activeFromIsActive =
-    typeof user.isActive === "boolean"
-      ? user.isActive
-      : typeof user.is_active === "boolean"
-        ? user.is_active
-        : undefined;
-  const activeFromStatus = typeof user.status === "string" ? user.status.toLowerCase() === "active" : undefined;
-  const isActive =
-    activeFromIsActive !== undefined ? activeFromIsActive : activeFromStatus !== undefined ? activeFromStatus : false;
-
-  const joinedAt = user.createdAt || user.created_at || user.dateJoined || user.joinedAt || null;
-  const dateJoined = formatShortDate(joinedAt) || "Unknown";
-
-  return {
-    id: user.id || user._id || `user-${index}`,
-    name: user.fullName || user.full_name || user.name || user.username || "Unknown User",
-    email: user.email || "No email",
-    role: user.role || "UNKNOWN",
-    dateJoined,
-    status: isActive ? "active" : "suspended",
-  };
-};
+/** The figures when the server couldn't be reached. */
+export const FAILED_STATS = DEFAULT_STATS.map((stat) => ({
+  ...stat,
+  value: "—",
+  trend: "Couldn't load",
+}));
 
 export const getWeekStart = (baseDate) => {
   const date = new Date(baseDate);
@@ -105,7 +107,12 @@ export const buildChartDataFromListings = (listings) => {
 
   listings.forEach((listing) => {
     const createdAt = new Date(
-      listing.createdAt || listing.created_at || listing.updatedAt || listing.updated_at || listing.dateCreated || "",
+      listing.createdAt ||
+        listing.created_at ||
+        listing.updatedAt ||
+        listing.updated_at ||
+        listing.dateCreated ||
+        "",
     );
 
     if (Number.isNaN(createdAt.getTime())) return;
@@ -130,14 +137,24 @@ export const buildChartDataFromListings = (listings) => {
 };
 
 export const DEFAULT_REGIONAL_FOCUS = {
-  badge: "REGIONAL FOCUS",
+  badge: "Regional focus",
+  region: "",
   title: "No regional listing activity yet",
-  description: "Regional insights will appear after listings include location data.",
+  description:
+    "Regional insights will appear after listings include location data.",
   imageUrl: null,
 };
 
+/** The regional card when the listings couldn't be loaded. */
+export const FAILED_REGIONAL_FOCUS = {
+  ...DEFAULT_REGIONAL_FOCUS,
+  title: "Listings couldn't be loaded",
+  description: "The busiest region will show here once they load.",
+};
+
 /** The listing's main photo, whichever shape its images come in. */
-export const getListingImageUrl = (listing) => getPrimaryListingImageUrl(listing) || null;
+export const getListingImageUrl = (listing) =>
+  getPrimaryListingImageUrl(listing) || null;
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -146,13 +163,18 @@ const placeKey = (listing) => listing?.location?.trim().toLowerCase() || "";
 
 /** The location with the most listings, and how far it leads the next one. */
 export const buildRegionalFocusFromListings = (listings) => {
-  if (!Array.isArray(listings) || listings.length === 0) return DEFAULT_REGIONAL_FOCUS;
+  if (!Array.isArray(listings) || listings.length === 0)
+    return DEFAULT_REGIONAL_FOCUS;
 
   const places = new Map();
   listings.forEach((listing) => {
     const key = placeKey(listing);
     if (!key) return;
-    const place = places.get(key) || { name: listing.location.trim(), count: 0, listings: [] };
+    const place = places.get(key) || {
+      name: listing.location.trim(),
+      count: 0,
+      listings: [],
+    };
     place.count += 1;
     place.listings.push(listing);
     places.set(key, place);
@@ -165,8 +187,9 @@ export const buildRegionalFocusFromListings = (listings) => {
   const lead = top.count - (next?.count || 0);
 
   return {
-    badge: "REGIONAL FOCUS",
-    title: `Top Listing Region: ${top.name}`,
+    badge: "Regional focus",
+    region: top.name,
+    title: `${top.name} has the most listings`,
     description:
       lead > 0
         ? `${top.name} leads with ${plural(top.count, "listing")}, ${lead} ahead of the next location.`
@@ -175,55 +198,56 @@ export const buildRegionalFocusFromListings = (listings) => {
   };
 };
 
-/** How many users the overview's table shows at a time. */
-export const ADMIN_USERS_PAGE_SIZE = 3;
+/** "2026-12-13", for the report's file name. */
+const isoDay = (date) => date.toISOString().slice(0, 10);
 
-export const DATE_RANGE_OPTIONS = ["Last 7 Days", "Last 30 Days", "This Month", "All Time"];
-
-/** The range after this one, going round. */
-export const nextDateRange = (current) =>
-  DATE_RANGE_OPTIONS[(DATE_RANGE_OPTIONS.indexOf(current) + 1) % DATE_RANGE_OPTIONS.length];
-
-/** Users whose name, email or role contains the query. */
-export const searchAdminUsers = (users, query) => {
-  const q = query.toLowerCase().trim();
-  if (!q) return users;
-  return users.filter(
-    (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q),
-  );
-};
-
-/** One page of the users, and how many pages there are. */
-export const pageAdminUsers = (users, page) => ({
-  pageUsers: users.slice((page - 1) * ADMIN_USERS_PAGE_SIZE, page * ADMIN_USERS_PAGE_SIZE),
-  totalPages: Math.max(1, Math.ceil(users.length / ADMIN_USERS_PAGE_SIZE)),
-});
-
-const REGION_PREFIX = "Top Listing Region:";
-
-/** The place a regional focus title names, or "" when it names none. */
-export const regionFromFocus = (focus) => {
-  const title = focus?.title || "";
-  if (!title.startsWith(REGION_PREFIX)) return "";
-  return title.replace(REGION_PREFIX, "").trim();
-};
+export const reportFileName = (date) =>
+  `farmbridge-admin-report-${isoDay(date)}.csv`;
 
 /** The rows of the overview's CSV report. */
-export const buildDashboardReportRows = ({ generatedAt, dateRange, stats, chartData, regionalFocus, users }) => [
+export const buildDashboardReportRows = ({
+  generatedAt,
+  stats,
+  chartData,
+  regionalFocus,
+  users,
+  usersFailed,
+}) => [
   ["Report generated", generatedAt],
-  ["Date range", dateRange],
   [""],
   ["Summary"],
   ...stats.map((item) => [item.label, item.value]),
   [""],
-  ["Listing Activity"],
-  ["Day", "Current", "Previous"],
+  ["New listings", "This week", "Last week"],
   ...chartData.map((item) => [item.day, item.current, item.previous]),
   [""],
-  ["Regional Focus", regionalFocus?.title || "N/A"],
-  ["Regional Notes", regionalFocus?.description || "N/A"],
+  ["Regional focus", regionalFocus?.title || "N/A"],
+  ["Regional notes", regionalFocus?.description || "N/A"],
   [""],
   ["Users"],
-  ["Name", "Email", "Role", "Status", "Date Joined"],
-  ...users.map((user) => [user.name, user.email, user.role, user.status, user.dateJoined]),
+  ...(usersFailed
+    ? [["Couldn't be loaded"]]
+    : [
+        ["Name", "Email", "Role", "Status", "Date joined"],
+        ...users.map((user) => [
+          user.name,
+          user.email,
+          user.role,
+          user.isActive ? "Active" : "Suspended",
+          formatShortDate(user.joinedAt) || "Unknown",
+        ]),
+      ]),
 ];
+
+/** Whether any day has a new listing. */
+export const hasListingActivity = (chartData) =>
+  chartData.some((day) => day.current > 0 || day.previous > 0);
+
+/** Which parts of the overview didn't load, when some did. */
+export const describeOverviewGaps = ({ statsFailed, listingsFailed }) => {
+  if (statsFailed && listingsFailed) return null;
+  if (statsFailed) return "The figures couldn't be loaded.";
+  if (listingsFailed)
+    return "Listings couldn't be loaded, so the chart and regional focus are empty.";
+  return null;
+};

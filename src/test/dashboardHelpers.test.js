@@ -8,13 +8,16 @@ import {
   buildRegionalFocusFromListings,
   DEFAULT_CHART_DATA,
   DEFAULT_REGIONAL_FOCUS,
-  extractUsers,
   formatCurrency,
   formatInteger,
   getListingImageUrl,
   getWeekStart,
   normalizeStatsPayload,
-  normalizeUser,
+  buildDashboardReportRows,
+  describeOverviewGaps,
+  FAILED_STATS,
+  hasListingActivity,
+  reportFileName,
 } from "@/lib/adminDashboard";
 import {
   csvEscape,
@@ -116,9 +119,9 @@ describe("CSV download", () => {
 describe("admin dashboard figures", () => {
   test("reads the figures from whichever field the server used", () => {
     expect(normalizeStatsPayload({ stats: { totalUsers: 1200, totalListings: 45, platformRevenue: 999.5 } })).toEqual([
-      { id: "users", label: "Total Users", value: "1,200", icon: "users", trend: null, trendType: null },
-      { id: "listings", label: "Total Listings", value: "45", icon: "tag", trend: null, trendType: null },
-      { id: "revenue", label: "Platform Revenue", value: "GH₵999.50", icon: "dollar", trend: null, trendType: null },
+      { id: "users", label: "Total users", value: "1,200", icon: "users", trend: null, trendType: null },
+      { id: "listings", label: "Total listings", value: "45", icon: "tag", trend: null, trendType: null },
+      { id: "revenue", label: "Platform revenue", value: "GH₵999.50", icon: "dollar", trend: null, trendType: null },
     ]);
     expect(normalizeStatsPayload({ data: { stats: { users: 3, listings: 2, revenue: 1 } } }).map((s) => s.value)).toEqual([
       "3",
@@ -131,39 +134,53 @@ describe("admin dashboard figures", () => {
     // What the server sends today: no revenue
     const [users, listings, revenue] = normalizeStatsPayload({ stats: { totalUsers: 0, totalListings: 9, totalOrders: 4 } });
     expect(users).toMatchObject({ value: "0", trend: null });
-    expect(listings).toMatchObject({ label: "Total Listings", value: "9" });
+    expect(listings).toMatchObject({ label: "Total listings", value: "9" });
     expect(revenue).toMatchObject({ value: "—", trend: "Not available yet" });
     expect(normalizeStatsPayload(null).map((s) => s.value)).toEqual(["—", "—", "—"]);
   });
 
-  test("extractUsers finds the list in any of the usual shapes", () => {
-    expect(extractUsers([{ id: 1 }])).toEqual([{ id: 1 }]);
-    expect(extractUsers({ users: [{ id: 2 }] })).toEqual([{ id: 2 }]);
-    expect(extractUsers({ data: { items: [{ id: 3 }] } })).toEqual([{ id: 3 }]);
-    expect(extractUsers("nope")).toEqual([]);
+  test("figures that couldn't be loaded say so", () => {
+    expect(FAILED_STATS.map((s) => [s.label, s.value, s.trend])).toEqual([
+      ["Total users", "—", "Couldn't load"],
+      ["Total listings", "—", "Couldn't load"],
+      ["Platform revenue", "—", "Couldn't load"],
+    ]);
   });
 
-  test("normalizeUser makes a table row, active unless told otherwise", () => {
-    expect(
-      normalizeUser({ id: "u1", fullName: "Ama", email: "a@x.test", role: "FARMER", createdAt: "2026-03-04T10:00:00Z", isActive: true }, 0),
-    ).toEqual({
-      id: "u1",
-      name: "Ama",
-      email: "a@x.test",
-      role: "FARMER",
-      dateJoined: "4 Mar 2026",
-      status: "active",
+  test("names the part of the overview that didn't load, when the other did", () => {
+    expect(describeOverviewGaps({ statsFailed: true, listingsFailed: false })).toBe("The figures couldn't be loaded.");
+    expect(describeOverviewGaps({ statsFailed: false, listingsFailed: true })).toMatch(/^Listings couldn't be loaded/);
+    expect(describeOverviewGaps({ statsFailed: true, listingsFailed: true })).toBeNull();
+    expect(describeOverviewGaps({ statsFailed: false, listingsFailed: false })).toBeNull();
+  });
+});
+
+describe("admin report", () => {
+  const base = {
+    generatedAt: "2026-12-13T10:00:00.000Z",
+    stats: normalizeStatsPayload({ stats: { totalUsers: 5, totalListings: 2 } }),
+    chartData: DEFAULT_CHART_DATA,
+    regionalFocus: DEFAULT_REGIONAL_FOCUS,
+  };
+
+  test("is named by the day it was made", () => {
+    expect(reportFileName(new Date("2026-12-13T10:00:00Z"))).toBe("farmbridge-admin-report-2026-12-13.csv");
+  });
+
+  test("lists the figures, the week's listings, the region and the users", () => {
+    const rows = buildDashboardReportRows({
+      ...base,
+      users: [{ name: "Ama", email: "a@x.test", role: "FARMER", isActive: false, joinedAt: "2026-03-04T10:00:00Z" }],
     });
-    expect(normalizeUser({ status: "SUSPENDED" }, 4)).toEqual({
-      id: "user-4",
-      name: "Unknown User",
-      email: "No email",
-      role: "UNKNOWN",
-      dateJoined: "Unknown",
-      status: "suspended",
-    });
-    expect(normalizeUser({ is_active: false, status: "active" }, 0).status).toBe("suspended");
-    expect(normalizeUser({}, 0).status).toBe("suspended");
+    expect(rows).toContainEqual(["Total users", "5"]);
+    expect(rows).toContainEqual(["New listings", "This week", "Last week"]);
+    expect(rows).toContainEqual(["Regional focus", "No regional listing activity yet"]);
+    expect(rows).toContainEqual(["Ama", "a@x.test", "FARMER", "Suspended", "4 Mar 2026"]);
+  });
+
+  test("says when the users couldn't be loaded", () => {
+    const rows = buildDashboardReportRows({ ...base, users: [], usersFailed: true });
+    expect(rows.slice(-2)).toEqual([["Users"], ["Couldn't be loaded"]]);
   });
 });
 
@@ -191,6 +208,8 @@ describe("admin listings chart", () => {
 
   test("no listings give an empty week", () => {
     expect(buildChartDataFromListings([])).toBe(DEFAULT_CHART_DATA);
+    expect(hasListingActivity(DEFAULT_CHART_DATA)).toBe(false);
+    expect(hasListingActivity([{ day: "Mon", current: 0, previous: 1 }])).toBe(true);
   });
 });
 
@@ -203,8 +222,9 @@ describe("admin regional focus", () => {
         { location: "Tamale" },
       ]),
     ).toEqual({
-      badge: "REGIONAL FOCUS",
-      title: "Top Listing Region: Kumasi",
+      badge: "Regional focus",
+      region: "Kumasi",
+      title: "Kumasi has the most listings",
       description: "Kumasi leads with 2 listings, 1 ahead of the next location.",
       imageUrl: "https://img.test/k.jpg",
     });
@@ -222,7 +242,7 @@ describe("admin regional focus", () => {
       { location: "kumasi", images: [{ imageUrl: "https://img.test/k.jpg", isPrimary: true }] },
       { location: "Tamale" },
     ]);
-    expect(focus.title).toBe("Top Listing Region: Kumasi");
+    expect(focus.title).toBe("Kumasi has the most listings");
     expect(focus.description).toBe("Kumasi leads with 2 listings, 1 ahead of the next location.");
     expect(focus.imageUrl).toBe("https://img.test/k.jpg");
   });

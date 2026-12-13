@@ -462,6 +462,18 @@ says how, so the workaround can be removed once the backend is fixed.
   as in #34).
 - **Frontend today:** loads them all, and pages only orders.
 
+### 38. Admin figures can't be limited to a date range
+
+- **Where:** `getDashboardStats` in `src/controllers/adminController.js`
+- **Problem:** every figure is an all-time count; there's no way to ask for
+  the last 7 or 30 days, so the overview's old "Last 30 Days" button
+  changed nothing.
+- **Change:** accept `from` and `to` (ISO dates) and count users, listings,
+  orders and (with #32) revenue created in that range, alongside the
+  all-time totals.
+- **Frontend today:** shows all-time figures and has no date range button;
+  it can add one when this exists.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

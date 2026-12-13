@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { adminService } from "@/lib";
 import { logger } from "@/lib/logger";
 import {
@@ -14,17 +14,18 @@ import {
  * One page of users for the applied filters. Changing a filter or the page
  * size starts again from page 1; `reload` fetches the current page again,
  * e.g. after an edit that may move someone out of the filtered list.
+ * `pageSize` is where the page size starts, and where clearing returns it.
  */
-export const useAdminUsers = ({ initialSearch = "" } = {}) => {
+export const useAdminUsers = ({ initialSearch = "", pageSize = DEFAULT_PAGE_SIZE } = {}) => {
   const [filters, setFilters] = useState({ ...EMPTY_FILTERS, search: initialSearch });
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [limit, setLimit] = useState(pageSize);
   const [reloadToken, setReloadToken] = useState(0);
 
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
-    limit: DEFAULT_PAGE_SIZE,
+    limit: pageSize,
     total: 0,
     totalPages: 1,
   });
@@ -76,10 +77,10 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
     };
   }, [filters, page, limit, reloadToken]);
 
-  const setFilter = (name, value) => {
+  const setFilter = useCallback((name, value) => {
     setFilters((current) => ({ ...current, [name]: value }));
     setPage(1);
-  };
+  }, []);
 
   const changePageSize = (size) => {
     setLimit(size);
@@ -89,7 +90,7 @@ export const useAdminUsers = ({ initialSearch = "" } = {}) => {
   const clearFilters = () => {
     setFilters(EMPTY_FILTERS);
     setPage(1);
-    setLimit(DEFAULT_PAGE_SIZE);
+    setLimit(pageSize);
   };
 
   const previousPage = () => setPage((current) => Math.max(1, current - 1));

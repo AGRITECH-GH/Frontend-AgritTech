@@ -34,9 +34,9 @@ const listingsResponse = (listings, pagination = {}) => ({
     pagination: { total: listings.length, page: 1, limit: 20, totalPages: 1, ...pagination },
 });
 
-const renderPage = () => {
+const renderPage = (url = "/admin/listings") => {
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[url]}>
             <AdminListings />
         </MemoryRouter>,
     );
@@ -72,6 +72,14 @@ describe("Admin listings page", () => {
         await rowFor("Listing a");
         expect(screen.getByText("1 active listing")).toBeInTheDocument();
         expect(listingsService.getListings).toHaveBeenCalledWith(expect.objectContaining({ page: 1, limit: 20 }));
+    });
+
+    test("starts filtered to the place a link names, e.g. from the overview's region card", async () => {
+        renderPage("/admin/listings?location=Kumasi");
+        await rowFor("Listing a");
+        expect(screen.getByLabelText("Location")).toHaveValue("Kumasi");
+        expect(listingsService.getListings).toHaveBeenCalledTimes(1);
+        expect(lastQuery()).toEqual(expect.objectContaining({ location: "Kumasi", page: 1 }));
     });
 
     test("shows each listing's details in a row, in plain words", async () => {

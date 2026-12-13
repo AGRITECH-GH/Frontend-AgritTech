@@ -1,88 +1,88 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { adminService } from "@/lib";
+import { logger } from "@/lib/logger";
 import { useAdminDashboardData } from "@/hooks/useAdminDashboardData";
-import {
-  buildDashboardReportRows,
-  nextDateRange,
-  pageAdminUsers,
-  regionFromFocus,
-  searchAdminUsers,
-} from "@/lib/adminDashboard";
+import { useAdminUsers } from "@/hooks/useAdminUsers";
+import { useAdminUserActions } from "@/hooks/useAdminUserActions";
+import { buildDashboardReportRows, reportFileName } from "@/lib/adminDashboard";
+import { extractUsers, normalizeUser } from "@/lib/adminUsers";
 import { triggerCsvDownload } from "@/lib/csvDownload";
 
-/** The admin overview: its data, the users search and pages, and its actions. */
+/** Newest users shown at a time. */
+export const OVERVIEW_USERS_PAGE_SIZE = 5;
+
+/** How long typing must pause before the users search runs. */
+export const USER_SEARCH_DELAY_MS = 300;
+
+/** The most users the report lists. */
+const REPORT_USER_LIMIT = 200;
+
+/**
+ * The admin overview: its figures, chart and regional focus; the newest
+ * users, searchable, a page at a time, with saving enable/disable; and the
+ * CSV report.
+ */
 export function useAdminDashboard() {
-  const data = useAdminDashboardData();
-  const { stats, chartData, regionalFocus, users, setUsers } = data;
+  const overview = useAdminDashboardData();
+  const users = useAdminUsers({ pageSize: OVERVIEW_USERS_PAGE_SIZE });
+  const userActions = useAdminUserActions(users);
+  const { setFilter } = users;
+  const appliedSearch = users.filters.search;
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [dateRange, setDateRange] = useState("Last 30 Days");
+  const [searchText, setSearchText] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
-  const filteredUsers = useMemo(
-    () => searchAdminUsers(users, searchQuery),
-    [users, searchQuery],
-  );
-  const { pageUsers, totalPages } = pageAdminUsers(filteredUsers, currentPage);
-
-  const searchFor = (query) => {
-    setSearchQuery(query);
-    setCurrentPage(1);
-  };
-
-  const toggleUserStatus = (id) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id
-          ? { ...u, status: u.status === "active" ? "suspended" : "active" }
-          : u,
-      ),
+  useEffect(() => {
+    if (searchText === appliedSearch) return undefined;
+    const timer = setTimeout(
+      () => setFilter("search", searchText),
+      USER_SEARCH_DELAY_MS,
     );
+    return () => clearTimeout(timer);
+  }, [searchText, appliedSearch, setFilter]);
+
+  const clearSearch = () => {
+    setSearchText("");
+    setFilter("search", "");
   };
 
-  const onViewUser = (id) => {
-    const selectedUser = users.find((user) => String(user.id) === String(id));
-    if (selectedUser) searchFor(selectedUser.email || selectedUser.name || "");
-  };
+  const downloadReport = async () => {
+    setDownloading(true);
+    let reportUsers = [];
+    let usersFailed = false;
+    try {
+      const response = await adminService.getAllUsers({
+        search: appliedSearch.trim() || undefined,
+        page: 1,
+        limit: REPORT_USER_LIMIT,
+      });
+      reportUsers = extractUsers(response).map(normalizeUser);
+    } catch (err) {
+      logger.error("Failed to fetch users for the admin report:", err);
+      usersFailed = true;
+    }
 
-  const onGenerateReport = () => {
+    const now = new Date();
     const rows = buildDashboardReportRows({
-      generatedAt: new Date().toISOString(),
-      dateRange,
-      stats,
-      chartData,
-      regionalFocus,
-      users: filteredUsers,
+      generatedAt: now.toISOString(),
+      stats: overview.stats,
+      chartData: overview.chartData,
+      regionalFocus: overview.regionalFocus,
+      users: reportUsers,
+      usersFailed,
     });
-    triggerCsvDownload(
-      "admin_dashboard_report.csv",
-      ["Section", "Value"],
-      rows,
-    );
-  };
-
-  const onReviewRegion = () => {
-    const region = regionFromFocus(regionalFocus);
-    if (region) searchFor(region);
+    triggerCsvDownload(reportFileName(now), ["Section", "Value"], rows);
+    setDownloading(false);
   };
 
   return {
-    stats,
-    loadingStats: data.loading,
-    statsError: data.error,
-    chartData,
-    regionalFocus,
-    paginatedUsers: pageUsers,
-    totalUsers: filteredUsers.length,
-    currentPage,
-    totalPages,
-    setCurrentPage,
-    searchQuery,
-    setSearchQuery,
-    dateRange,
-    onDateRangeChange: () => setDateRange(nextDateRange),
-    toggleUserStatus,
-    onViewUser,
-    onGenerateReport,
-    onReviewRegion,
+    overview,
+    users,
+    userActions,
+    searchText,
+    setSearchText,
+    clearSearch,
+    downloadReport,
+    downloading,
   };
 }
