@@ -1,38 +1,25 @@
-import { Search, Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAdminDashboard } from "@/hooks/useAdminDashboard";
 import AdminLayout from "@/components/admin/AdminLayout";
+import AdminOverviewHeader from "@/components/admin/AdminOverviewHeader";
 import StatCard from "@/components/dashboard/StatCard";
 import ListingActivityChart from "@/components/admin/ListingActivityChart";
 import RegionalFocusCard from "@/components/admin/RegionalFocusCard";
 import UserManagementTable from "@/components/admin/UserManagementTable";
 import AdminDashboardSkeleton from "@/components/admin/AdminDashboardSkeleton";
 
+/** The page each figure opens. */
+const STAT_PAGES = {
+  users: "/admin/users",
+  listings: "/admin/listings",
+  revenue: "/admin/revenue",
+};
+
 const AdminDashboard = () => {
   const navigate = useNavigate();
-  const {
-    stats,
-    loadingStats,
-    statsError,
-    chartData,
-    regionalFocus,
-    paginatedUsers,
-    totalUsers,
-    currentPage,
-    totalPages,
-    setCurrentPage,
-    searchQuery,
-    setSearchQuery,
-    dateRange,
-    onDateRangeChange,
-    toggleUserStatus,
-    onViewUser,
-    onGenerateReport,
-    onReviewRegion,
-  } = useAdminDashboard();
+  const dashboard = useAdminDashboard();
 
-
-  if (loadingStats) {
+  if (dashboard.loadingStats) {
     return (
       <AdminLayout>
         <AdminDashboardSkeleton />
@@ -40,68 +27,30 @@ const AdminDashboard = () => {
     );
   }
 
+  const { regionalFocus } = dashboard;
+
   return (
     <AdminLayout>
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {/* ── Page header ── */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="pl-12 lg:pl-0">
-            <h1 className="text-2xl font-bold text-foreground">
-              Admin System Overview
-            </h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Real-time marketplace performance and oversight.
-            </p>
-          </div>
+        <AdminOverviewHeader
+          searchQuery={dashboard.searchQuery}
+          onSearch={(query) => {
+            dashboard.setSearchQuery(query);
+            dashboard.setCurrentPage(1);
+          }}
+          dateRange={dashboard.dateRange}
+          onDateRangeChange={dashboard.onDateRangeChange}
+          onGenerateReport={dashboard.onGenerateReport}
+        />
 
-          {/* Search + date + report */}
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {/* Search */}
-            <div className="flex items-center rounded-xl border border-border bg-white px-3 py-2 shadow-sm">
-              <Search className="mr-2 h-4 w-4 shrink-0 text-muted" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Search data..."
-                aria-label="Search users or listings"
-                className="w-32 bg-transparent text-sm text-foreground placeholder:text-muted/60 focus:outline-none sm:w-44"
-              />
-            </div>
-
-            {/* Date range */}
-            <button
-              type="button"
-              onClick={onDateRangeChange}
-              className="flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2 text-sm font-medium text-foreground shadow-sm hover:bg-surface"
-            >
-              <Calendar className="h-4 w-4 text-muted" />
-              {dateRange}
-            </button>
-
-            {/* Generate report */}
-            <button
-              type="button"
-              onClick={onGenerateReport}
-              className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              Generate Report
-            </button>
-          </div>
-        </div>
-
-        {/* ── Stats row ── */}
-        {statsError && (
+        {dashboard.statsError && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {statsError}
+            {dashboard.statsError}
           </div>
         )}
 
         <div className="mb-6 flex flex-col gap-4 sm:flex-row">
-          {stats.map((stat) => (
+          {dashboard.stats.map((stat) => (
             <StatCard
               key={stat.id}
               label={stat.label}
@@ -110,39 +59,33 @@ const AdminDashboard = () => {
               trend={stat.trend}
               trendType={stat.trendType}
               onClick={
-                stat.id === "users"
-                  ? () => navigate("/admin/users")
-                  : stat.id === "listings"
-                    ? () => navigate("/admin/listings")
-                    : stat.id === "revenue"
-                      ? () => navigate("/admin/revenue")
-                      : undefined
+                STAT_PAGES[stat.id]
+                  ? () => navigate(STAT_PAGES[stat.id])
+                  : undefined
               }
             />
           ))}
         </div>
 
-        {/* ── Chart + Regional focus ── */}
         <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-          <ListingActivityChart data={chartData} />
+          <ListingActivityChart data={dashboard.chartData} />
           <RegionalFocusCard
             badge={regionalFocus.badge}
             title={regionalFocus.title}
             description={regionalFocus.description}
             imageUrl={regionalFocus.imageUrl}
-            onReview={onReviewRegion}
+            onReview={dashboard.onReviewRegion}
           />
         </div>
 
-        {/* ── User management table ── */}
         <UserManagementTable
-          users={paginatedUsers}
-          totalUsers={totalUsers}
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-          onToggle={toggleUserStatus}
-          onView={onViewUser}
+          users={dashboard.paginatedUsers}
+          totalUsers={dashboard.totalUsers}
+          currentPage={dashboard.currentPage}
+          totalPages={dashboard.totalPages}
+          onPageChange={dashboard.setCurrentPage}
+          onToggle={dashboard.toggleUserStatus}
+          onView={dashboard.onViewUser}
         />
       </main>
     </AdminLayout>

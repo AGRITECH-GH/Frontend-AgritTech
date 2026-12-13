@@ -174,3 +174,56 @@ export const buildRegionalFocusFromListings = (listings) => {
     imageUrl: top.listings.map(getListingImageUrl).find(Boolean) || null,
   };
 };
+
+/** How many users the overview's table shows at a time. */
+export const ADMIN_USERS_PAGE_SIZE = 3;
+
+export const DATE_RANGE_OPTIONS = ["Last 7 Days", "Last 30 Days", "This Month", "All Time"];
+
+/** The range after this one, going round. */
+export const nextDateRange = (current) =>
+  DATE_RANGE_OPTIONS[(DATE_RANGE_OPTIONS.indexOf(current) + 1) % DATE_RANGE_OPTIONS.length];
+
+/** Users whose name, email or role contains the query. */
+export const searchAdminUsers = (users, query) => {
+  const q = query.toLowerCase().trim();
+  if (!q) return users;
+  return users.filter(
+    (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q),
+  );
+};
+
+/** One page of the users, and how many pages there are. */
+export const pageAdminUsers = (users, page) => ({
+  pageUsers: users.slice((page - 1) * ADMIN_USERS_PAGE_SIZE, page * ADMIN_USERS_PAGE_SIZE),
+  totalPages: Math.max(1, Math.ceil(users.length / ADMIN_USERS_PAGE_SIZE)),
+});
+
+const REGION_PREFIX = "Top Listing Region:";
+
+/** The place a regional focus title names, or "" when it names none. */
+export const regionFromFocus = (focus) => {
+  const title = focus?.title || "";
+  if (!title.startsWith(REGION_PREFIX)) return "";
+  return title.replace(REGION_PREFIX, "").trim();
+};
+
+/** The rows of the overview's CSV report. */
+export const buildDashboardReportRows = ({ generatedAt, dateRange, stats, chartData, regionalFocus, users }) => [
+  ["Report generated", generatedAt],
+  ["Date range", dateRange],
+  [""],
+  ["Summary"],
+  ...stats.map((item) => [item.label, item.value]),
+  [""],
+  ["Listing Activity"],
+  ["Day", "Current", "Previous"],
+  ...chartData.map((item) => [item.day, item.current, item.previous]),
+  [""],
+  ["Regional Focus", regionalFocus?.title || "N/A"],
+  ["Regional Notes", regionalFocus?.description || "N/A"],
+  [""],
+  ["Users"],
+  ["Name", "Email", "Role", "Status", "Date Joined"],
+  ...users.map((user) => [user.name, user.email, user.role, user.status, user.dateJoined]),
+];

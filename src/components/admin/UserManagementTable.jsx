@@ -1,4 +1,5 @@
 import { Eye, SlidersHorizontal, Download } from "lucide-react";
+import { ADMIN_USERS_PAGE_SIZE } from "@/lib/adminDashboard";
 
 const roleColors = {
   FARMER: "bg-green-50 text-green-700",
@@ -37,7 +38,7 @@ const UserManagementTable = ({
   onToggle,
   onView,
 }) => {
-  const pageSize = 3;
+  const pageSize = ADMIN_USERS_PAGE_SIZE;
   const startItem = (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(currentPage * pageSize, totalUsers);
 

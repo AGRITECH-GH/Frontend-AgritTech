@@ -1,201 +1,85 @@
-import { useEffect, useMemo, useState } from "react";
-import { adminService, listingsService } from "@/lib";
-import { logger } from "@/lib/logger";
-
+import { useMemo, useState } from "react";
+import { useAdminDashboardData } from "@/hooks/useAdminDashboardData";
 import {
-  DEFAULT_STATS,
-  normalizeStatsPayload,
-  extractUsers,
-  normalizeUser,
-  buildChartDataFromListings,
-  buildRegionalFocusFromListings,
-  DEFAULT_CHART_DATA,
-  DEFAULT_REGIONAL_FOCUS,
+  buildDashboardReportRows,
+  nextDateRange,
+  pageAdminUsers,
+  regionFromFocus,
+  searchAdminUsers,
 } from "@/lib/adminDashboard";
 import { triggerCsvDownload } from "@/lib/csvDownload";
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
-const PAGE_SIZE = 3;
-
+/** The admin overview: its data, the users search and pages, and its actions. */
 export function useAdminDashboard() {
-  const [stats, setStats] = useState(DEFAULT_STATS);
-  const [chartData, setChartData] = useState(DEFAULT_CHART_DATA);
-  const [regionalFocus, setRegionalFocus] = useState(DEFAULT_REGIONAL_FOCUS);
-  const [users, setUsers] = useState([]);
-  const [loadingStats, setLoadingStats] = useState(true);
-  const [statsError, setStatsError] = useState(null);
+  const data = useAdminDashboardData();
+  const { stats, chartData, regionalFocus, users, setUsers } = data;
+
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [dateRange, setDateRange] = useState("Last 30 Days");
 
-  const DATE_RANGE_OPTIONS = ["Last 7 Days", "Last 30 Days", "This Month", "All Time"];
-  const onDateRangeChange = () => {
-    setDateRange((prev) => {
-      const idx = DATE_RANGE_OPTIONS.indexOf(prev);
-      return DATE_RANGE_OPTIONS[(idx + 1) % DATE_RANGE_OPTIONS.length];
-    });
+  const filteredUsers = useMemo(
+    () => searchAdminUsers(users, searchQuery),
+    [users, searchQuery],
+  );
+  const { pageUsers, totalPages } = pageAdminUsers(filteredUsers, currentPage);
+
+  const searchFor = (query) => {
+    setSearchQuery(query);
+    setCurrentPage(1);
   };
-
-  const filteredUsers = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return users;
-    return users.filter(
-      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q),
-    );
-  }, [users, searchQuery]);
-
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const totalUsers = filteredUsers.length;
-  const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
-  const paginatedUsers = filteredUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchAdminData = async () => {
-      setLoadingStats(true);
-      setStatsError(null);
-
-      try {
-        const [statsResult, usersResult, listingsResult] = await Promise.allSettled([
-          adminService.getDashboardStats(),
-          adminService.getAllUsers({ page: 1, limit: 200 }),
-          listingsService.getListings({ page: 1, limit: 200 }),
-        ]);
-
-        if (cancelled) return;
-
-        if (statsResult.status === "fulfilled") {
-          setStats(normalizeStatsPayload(statsResult.value));
-        } else {
-          logger.error("Failed to fetch admin stats:", statsResult.reason);
-          setStats(DEFAULT_STATS);
-        }
-
-        if (usersResult.status === "fulfilled") {
-          setUsers(extractUsers(usersResult.value).map(normalizeUser));
-        } else {
-          logger.error("Failed to fetch admin users:", usersResult.reason);
-          setUsers([]);
-        }
-
-        const listings =
-          listingsResult.status === "fulfilled" && Array.isArray(listingsResult.value?.listings)
-            ? listingsResult.value.listings
-            : [];
-        if (listingsResult.status !== "fulfilled") {
-          logger.error("Failed to fetch listings for admin activity:", listingsResult.reason);
-        }
-
-        setChartData(buildChartDataFromListings(listings));
-        setRegionalFocus(buildRegionalFocusFromListings(listings));
-
-        if (
-          statsResult.status !== "fulfilled" &&
-          usersResult.status !== "fulfilled" &&
-          listingsResult.status !== "fulfilled"
-        ) {
-          setStatsError("Failed to load admin dashboard data.");
-        }
-      } catch (err) {
-        logger.error("Failed to fetch admin dashboard data:", err);
-        if (!cancelled) {
-          setStatsError(err.message || "Failed to load admin dashboard data.");
-          setStats(DEFAULT_STATS);
-          setUsers([]);
-          setChartData(DEFAULT_CHART_DATA);
-          setRegionalFocus(DEFAULT_REGIONAL_FOCUS);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingStats(false);
-        }
-      }
-    };
-
-    fetchAdminData();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const toggleUserStatus = (id) => {
     setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, status: u.status === "active" ? "suspended" : "active" } : u)),
+      prev.map((u) =>
+        u.id === id
+          ? { ...u, status: u.status === "active" ? "suspended" : "active" }
+          : u,
+      ),
     );
   };
 
   const onViewUser = (id) => {
     const selectedUser = users.find((user) => String(user.id) === String(id));
-    if (!selectedUser) return;
-
-    setSearchQuery(selectedUser.email || selectedUser.name || "");
-    setCurrentPage(1);
+    if (selectedUser) searchFor(selectedUser.email || selectedUser.name || "");
   };
 
   const onGenerateReport = () => {
-    const reportRows = filteredUsers.map((user) => [user.name, user.email, user.role, user.status, user.dateJoined]);
-
-    const summaryRows = stats.map((item) => [item.label, item.value]);
-    const chartRows = chartData.map((item) => [item.day, item.current, item.previous]);
-
-    const regionTitle = regionalFocus?.title || "N/A";
-    const regionDescription = regionalFocus?.description || "N/A";
-
-    const rows = [
-      ["Report generated", new Date().toISOString()],
-      ["Date range", dateRange],
-      [""],
-      ["Summary"],
-      ...summaryRows,
-      [""],
-      ["Listing Activity"],
-      ["Day", "Current", "Previous"],
-      ...chartRows,
-      [""],
-      ["Regional Focus", regionTitle],
-      ["Regional Notes", regionDescription],
-      [""],
-      ["Users"],
-      ["Name", "Email", "Role", "Status", "Date Joined"],
-      ...reportRows,
-    ];
-
-    triggerCsvDownload("admin_dashboard_report.csv", ["Section", "Value"], rows);
+    const rows = buildDashboardReportRows({
+      generatedAt: new Date().toISOString(),
+      dateRange,
+      stats,
+      chartData,
+      regionalFocus,
+      users: filteredUsers,
+    });
+    triggerCsvDownload(
+      "admin_dashboard_report.csv",
+      ["Section", "Value"],
+      rows,
+    );
   };
 
   const onReviewRegion = () => {
-    const regionPrefix = "Top Listing Region:";
-    const title = regionalFocus?.title || "";
-
-    if (!title.startsWith(regionPrefix)) return;
-
-    const region = title.replace(regionPrefix, "").trim();
-    if (!region) return;
-
-    setSearchQuery(region);
-    setCurrentPage(1);
+    const region = regionFromFocus(regionalFocus);
+    if (region) searchFor(region);
   };
 
   return {
     stats,
-    loadingStats,
-    statsError,
+    loadingStats: data.loading,
+    statsError: data.error,
     chartData,
     regionalFocus,
-    paginatedUsers,
-    totalUsers,
+    paginatedUsers: pageUsers,
+    totalUsers: filteredUsers.length,
     currentPage,
     totalPages,
     setCurrentPage,
     searchQuery,
     setSearchQuery,
     dateRange,
-    onDateRangeChange,
+    onDateRangeChange: () => setDateRange(nextDateRange),
     toggleUserStatus,
     onViewUser,
     onGenerateReport,
