@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { transition } from "@/motionConfig";
 
-export const AgentRegistrationFields = ({ form, errors, onFieldChange, regions }) => {
+export const AgentRegistrationFields = ({ form, commissionRange, errors, onFieldChange, regions }) => {
   const handleChange = (field) => (e) => onFieldChange(field, e.target.value);
 
   return (
@@ -49,12 +49,12 @@ export const AgentRegistrationFields = ({ form, errors, onFieldChange, regions }
           <input
             id="agent-commission"
             type="number"
-            min="0"
-            max="100"
+            min={commissionRange.min}
+            max={commissionRange.max}
+            aria-describedby="agent-commission-hint"
             step="0.1"
             value={form.commissionRate}
             onChange={handleChange("commissionRate")}
-            placeholder="5.0"
             className={[
               "w-full rounded-xl border bg-white py-2.5 pl-4 pr-10 text-sm outline-none transition-colors",
               errors.commissionRate
@@ -66,6 +66,9 @@ export const AgentRegistrationFields = ({ form, errors, onFieldChange, regions }
             %
           </span>
         </div>
+        <p id="agent-commission-hint" className="mt-1 text-xs text-gray-500">
+          From {commissionRange.min}% to {commissionRange.max}% of your farmers&apos; sales.
+        </p>
         {errors.commissionRate && (
           <p role="alert" className="text-xs text-red-500 mt-1">
             {errors.commissionRate}

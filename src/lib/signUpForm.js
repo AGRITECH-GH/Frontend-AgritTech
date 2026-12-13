@@ -1,3 +1,5 @@
+import { DEFAULT_COMMISSION_RANGE, describeCommissionProblem } from "@/lib/commissionRange";
+
 /**
  * Sign-up form rules: the fields each role needs, validation messages,
  * the request body and where the page sends people afterwards.
@@ -11,7 +13,7 @@ export const EMPTY_SIGN_UP_FORM = {
   farmRegistrationImage: null,
   businessCertificateImage: null,
   assignedRegion: "",
-  commissionRate: "",
+  commissionRate: null, // untouched: the suggested rate is used
   bio: "",
 };
 
@@ -81,16 +83,12 @@ const validateFarmer = (form) => {
   return errors;
 };
 
-const validateAgent = (form) => {
+const validateAgent = (form, commissionRange) => {
   const errors = {};
   if (!form.assignedRegion) errors.assignedRegion = "Region is required.";
 
-  const commission = parseFloat(form.commissionRate);
-  if (form.commissionRate === "" || Number.isNaN(commission)) {
-    errors.commissionRate = "Commission rate is required.";
-  } else if (commission < 0 || commission > 100) {
-    errors.commissionRate = "Commission rate must be between 0 and 100.";
-  }
+  const rateProblem = describeCommissionProblem(form.commissionRate, commissionRange);
+  if (rateProblem) errors.commissionRate = rateProblem;
 
   if (!form.bio.trim()) {
     errors.bio = "Bio is required for agent registration.";
@@ -99,13 +97,13 @@ const validateAgent = (form) => {
 };
 
 /** Every problem with the form, keyed by field. Empty when it can be sent. */
-export const validateSignUp = ({ form, role, agreed }) => {
+export const validateSignUp = ({ form, role, agreed, commissionRange = DEFAULT_COMMISSION_RANGE }) => {
   const normalized = normalizeRole(role);
   return {
     ...(role ? {} : { role: "Please select a user type to continue." }),
     ...validateBasics(form),
     ...(normalized === "FARMER" ? validateFarmer(form) : {}),
-    ...(normalized === "AGENT" ? validateAgent(form) : {}),
+    ...(normalized === "AGENT" ? validateAgent(form, commissionRange) : {}),
     ...(agreed ? {} : { terms: "You must agree to the terms to continue." }),
   };
 };

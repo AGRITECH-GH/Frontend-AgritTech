@@ -27,7 +27,7 @@ const fakeCart = (overrides = {}) => ({
     validationResult: null,
     loading: false,
     error: "",
-    addItem: vi.fn().mockResolvedValue(),
+    setItemQuantity: vi.fn().mockResolvedValue(),
     removeItem: vi.fn().mockResolvedValue(),
     validateCart: vi.fn().mockResolvedValue({ valid: true }),
     clearCart: vi.fn().mockResolvedValue(),
@@ -113,7 +113,7 @@ describe("Cart page", () => {
 
         await userEvent.click(screen.getAllByLabelText("Increase quantity")[0]);
 
-        expect(cart.addItem).toHaveBeenCalledWith("l1", 3);
+        expect(cart.setItemQuantity).toHaveBeenCalledWith("l1", 3);
     });
 
     test("decreasing a quantity of one removes the item", async () => {

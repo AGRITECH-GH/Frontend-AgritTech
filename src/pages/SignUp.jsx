@@ -108,7 +108,13 @@ export default function SignUp() {
                   )}
 
                   {signUp.isAgent && (
-                    <AgentRegistrationFields form={form} errors={errors} onFieldChange={setField} regions={GHANA_REGIONS} />
+                    <AgentRegistrationFields
+                      form={form}
+                      commissionRange={signUp.commissionRange}
+                      errors={errors}
+                      onFieldChange={setField}
+                      regions={GHANA_REGIONS}
+                    />
                   )}
                 </AnimatePresence>
 

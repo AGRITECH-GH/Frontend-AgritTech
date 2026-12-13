@@ -51,7 +51,7 @@ const NotifItem = ({ notif, onRead, onDelete }) => {
         >
           {notif.title}
         </p>
-        <p className="text-xs text-muted truncate">{notif.message}</p>
+        <p className="break-words text-xs text-muted">{notif.message}</p>
         <p className="text-xs text-muted/70 mt-0.5">
           {timeAgo(notif.createdAt)}
         </p>

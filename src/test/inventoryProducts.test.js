@@ -56,8 +56,8 @@ describe("toInventoryProduct", () => {
         });
     });
 
-    test("a paused listing is a draft whatever its stock", () => {
-        expect(toInventoryProduct({ ...anyListing, status: "PAUSED" }).status).toBe("draft");
+    test.each(["PAUSED", "DRAFT"])("a %s listing shows as a draft whatever its stock", (status) => {
+        expect(toInventoryProduct({ ...anyListing, status }).status).toBe("draft");
     });
 });
 

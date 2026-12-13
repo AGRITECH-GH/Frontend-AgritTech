@@ -1,5 +1,6 @@
 // What the role setup page asks farmers and agents for, how it checks the
 // answers, and what it sends.
+import { DEFAULT_COMMISSION_RANGE, describeCommissionProblem } from "@/lib/commissionRange";
 import { describeDocumentProblem } from "@/lib/signUpForm";
 
 export const SETUP_ROLES = ["FARMER", "AGENT"];
@@ -44,7 +45,7 @@ export const initialSetupForm = (user) => ({
   phoneNumber: user?.phoneNumber || "",
   region: user?.region || "",
   assignedRegion: user?.region || "",
-  commissionRate: "",
+  commissionRate: null, // untouched: the suggested rate is used
   bio: "",
   nationalId: null,
   farmRegistration: null,
@@ -74,7 +75,7 @@ export const describeMissingField = (field) => REQUIRED_MESSAGES[field] || "This
  * Problems with the answers, by field; empty when the form can be sent.
  * A document the server already has (not in missingFields) is optional.
  */
-export const validateRoleSetup = (role, form, missingFields) => {
+export const validateRoleSetup = (role, form, missingFields, commissionRange = DEFAULT_COMMISSION_RANGE) => {
   const errors = {};
   const phone = form.phoneNumber.trim();
   if (!phone) errors.phoneNumber = REQUIRED_MESSAGES.phoneNumber;
@@ -82,12 +83,8 @@ export const validateRoleSetup = (role, form, missingFields) => {
 
   if (role === "AGENT") {
     if (!form.assignedRegion) errors.assignedRegion = REQUIRED_MESSAGES.assignedRegion;
-    const rate = form.commissionRate.trim();
-    const commission = Number(rate);
-    if (!rate) errors.commissionRate = REQUIRED_MESSAGES.commissionRate;
-    else if (!Number.isFinite(commission) || commission < 0 || commission > 100) {
-      errors.commissionRate = "Enter a number from 0 to 100.";
-    }
+    const rateProblem = describeCommissionProblem(form.commissionRate, commissionRange);
+    if (rateProblem) errors.commissionRate = rateProblem;
     if (!form.bio.trim()) errors.bio = REQUIRED_MESSAGES.bio;
     else if (form.bio.trim().length > BIO_MAX_LENGTH) errors.bio = `Keep the bio to ${BIO_MAX_LENGTH} characters.`;
     return errors;

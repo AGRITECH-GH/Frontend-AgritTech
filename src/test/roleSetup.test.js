@@ -43,10 +43,10 @@ describe("validateRoleSetup", () => {
         const form = farmerForm({ assignedRegion: "", commissionRate: "abc", bio: " " });
         expect(validateRoleSetup("AGENT", form, [])).toEqual({
             assignedRegion: "Choose the region you cover.",
-            commissionRate: "Enter a number from 0 to 100.",
+            commissionRate: "Enter a rate from 2% to 10%.",
             bio: "Write a short bio.",
         });
-        expect(validateRoleSetup("AGENT", { ...form, assignedRegion: "Volta", commissionRate: "0", bio: "Hi" }, [])).toEqual({});
+        expect(validateRoleSetup("AGENT", { ...form, assignedRegion: "Volta", commissionRate: "10", bio: "Hi" }, [])).toEqual({});
     });
 });
 
@@ -63,8 +63,8 @@ describe("wording", () => {
         expect(describeSetupSaveError({ status: 500, message: "Internal server error" }).message).toBe(
             "We couldn't save your details. Please try again.",
         );
-        expect(describeSetupSaveError({ status: 400, message: "Commission rate must be between 0 and 100" }).message).toBe(
-            "Commission rate must be between 0 and 100",
+        expect(describeSetupSaveError({ status: 400, message: "Commission rate must be between 2% and 10%" }).message).toBe(
+            "Commission rate must be between 2% and 10%",
         );
         expect(describeSetupSaveError({ status: 429 }).message).toMatch(/Wait a few minutes/);
     });

@@ -53,7 +53,7 @@ const SetupForm = ({ setup }) => {
           error={setup.fieldErrors.phoneNumber}
         />
 
-        {setup.role === "AGENT" && <AgentFields {...fieldProps} />}
+        {setup.role === "AGENT" && <AgentFields {...fieldProps} commissionRange={setup.commissionRange} />}
         {setup.role === "FARMER" && <FarmerFields {...fieldProps} missingFields={setup.missingFields} />}
 
         <Button type="submit" disabled={setup.saving} className="mt-2 w-full">
