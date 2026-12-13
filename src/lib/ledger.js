@@ -1,107 +1,169 @@
 /**
- * The farmer's sales ledger: turning orders into ledger entries, the
- * figures above the table, searching and paging.
+ * The farmer's sales ledger: turning orders into ledger entries (only the
+ * farmer's own part of each order), the figures above the table, and
+ * searching, filtering and paging.
  */
+import { formatShortDate } from "@/lib/farmerDashboard";
+import { describeAmount } from "@/lib/marketplaceListings";
+import { formatOrderNumber } from "@/lib/orderList";
+import { formatCurrency, getOrderItems, getStatusMeta } from "@/lib/orderUtils";
 
-export const LEDGER_PAGE_SIZE = 4;
+export const LEDGER_PAGE_SIZE = 10;
 
-const DATE_FORMAT = { month: "short", day: "2-digit", year: "numeric" };
-const TIME_FORMAT = { hour: "2-digit", minute: "2-digit" };
+/** How many orders to ask for at a time, and how many pages at most. */
+export const ORDERS_PER_REQUEST = 100;
+export const MAX_ORDER_PAGES = 50;
 
-export const formatLedgerDate = (value) => new Date(value).toLocaleDateString("en-US", DATE_FORMAT);
+/** "12:10" */
+export const formatLedgerTime = (value) =>
+  new Date(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-export const formatLedgerTime = (value) => new Date(value).toLocaleTimeString("en-US", TIME_FORMAT);
-
-/** "₵1,200.00" */
-export const formatCedis = (amount) => `₵${formatAmount(amount)}`;
-
-/** "1,200.00", for places that draw the currency sign apart. */
-export const formatAmount = (amount) => amount.toLocaleString("en-US", { minimumFractionDigits: 2 });
-
-const itemsOf = (order) => {
-  if (Array.isArray(order?.items)) return order.items;
-  if (Array.isArray(order?.orderItems)) return order.orderItems;
-  return [];
-};
-
-const unitOf = (item) => item?.unit || item?.unitType || item?.unitOfMeasure || "";
-
-/** "10 KG": every item's quantity added up, in the first item's unit. */
-export const describeQuantity = (items) => {
-  if (!Array.isArray(items) || items.length === 0) return "1";
-
-  const total = items.reduce((sum, item) => {
-    const quantity = Number(item?.quantity ?? item?.qty ?? 0);
-    return sum + (Number.isFinite(quantity) ? quantity : 0);
-  }, 0);
-  const unit = unitOf(items[0]);
-
-  return `${total || 1}${unit ? ` ${unit}` : ""}`;
-};
-
-const orderIdOf = (order) => order?._id || order?.id || order?.orderId || order?.reference;
+/** "1,200.00" */
+export const formatAmount = (amount) =>
+  Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const placedAt = (order) => {
   const value = order?.createdAt || order?.created_at || order?.updatedAt || order?.updated_at;
-  return value ? new Date(value) : new Date();
+  const date = value ? new Date(value) : new Date(NaN);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
 };
 
-const priceOf = (order) => {
-  const price = Number(order?.totalPrice ?? order?.total ?? order?.amount ?? order?.subtotal ?? 0);
-  return Number.isFinite(price) ? price : 0;
+const toNumber = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
 };
 
-/** One order as a row of the ledger. */
-export const toLedgerEntry = (order) => {
+/**
+ * The items of an order that this farmer sold. When no item says who sold
+ * it, all of them count: the server only sends a farmer their own orders.
+ */
+const itemsSoldBy = (items, sellerId) => {
+  if (!sellerId || !items.some((item) => item.sellerId)) return items;
+  return items.filter((item) => item.sellerId === String(sellerId));
+};
+
+/** "Tomatoes", or "Tomatoes + 2 more". */
+const describeItems = (items) => {
+  if (items.length === 0) return "Order";
+  const more = items.length - 1;
+  return more > 0 ? `${items[0].name} + ${more} more` : items[0].name;
+};
+
+/** "4 crates" when every item shares a unit, otherwise "3 items". */
+const describeQuantity = (items) => {
+  if (items.length === 0) return "";
+  const units = new Set(items.map((item) => String(item.unit || "").toUpperCase()));
+  if (units.size === 1 && !units.has("")) {
+    const total = items.reduce((sum, item) => sum + item.quantity, 0);
+    return describeAmount(Number(total.toFixed(2)), items[0].unit);
+  }
+  return `${items.length} item${items.length === 1 ? "" : "s"}`;
+};
+
+/** One order as a row of this farmer's ledger. */
+export const toLedgerEntry = (order, sellerId) => {
   const placed = placedAt(order);
-  const items = itemsOf(order);
-  const first = items[0] || {};
+  const allItems = getOrderItems(order);
+  const items = itemsSoldBy(allItems, sellerId);
+  const id = String(order?._id || order?.id || order?.orderId || order?.reference || "");
+  const orderTotal = toNumber(order?.totalPrice ?? order?.total ?? order?.amount ?? order?.subtotal);
+  const isWholeOrder = items.length === allItems.length;
 
   return {
-    id: String(orderIdOf(order) || ""),
-    date: formatLedgerDate(placed),
+    id,
+    orderNumber: formatOrderNumber(id),
+    placedAt: placed.toISOString(),
+    date: formatShortDate(placed),
     time: formatLedgerTime(placed),
-    name: first?.productName || first?.name || first?.title || "Order",
-    trxId: String(orderIdOf(order) || "N/A"),
+    name: describeItems(items),
     quantity: describeQuantity(items),
-    totalPrice: priceOf(order),
-    status: String(order?.status || "PENDING").toLowerCase(),
-    paymentStatus: String(order?.payment?.status || order?.paymentStatus || "").toLowerCase(),
+    image: items.find((item) => item.image)?.image || "",
+    totalPrice:
+      isWholeOrder && orderTotal > 0 ? orderTotal : items.reduce((sum, item) => sum + item.totalPrice, 0),
+    status: String(order?.status || "PENDING").toUpperCase(),
+    paymentStatus: String(order?.payment?.status || order?.paymentStatus || "").toUpperCase(),
   };
 };
 
-/** The ledger entries in an orders response, whichever shape it has. */
-export const readLedgerEntries = (response) => {
+const ordersIn = (response) => {
   const orders = response?.orders ?? response?.data?.orders ?? response?.data ?? [];
-  return Array.isArray(orders) ? orders.map(toLedgerEntry) : [];
+  return Array.isArray(orders) ? orders : [];
+};
+
+/**
+ * Every one of the farmer's orders, asking page after page until the
+ * server says there are no more.
+ */
+export const fetchAllOrders = async (getMyOrders) => {
+  const orders = [];
+  for (let page = 1; page <= MAX_ORDER_PAGES; page += 1) {
+    const response = await getMyOrders({ page, limit: ORDERS_PER_REQUEST });
+    const batch = ordersIn(response);
+    orders.push(...batch);
+    const totalPages = Number(response?.pagination?.totalPages) || 1;
+    if (batch.length === 0 || page >= totalPages) break;
+  }
+  return orders;
 };
 
 /** Whether the entry's money has come in: paid, not cancelled, not waiting. */
 export const isCountedSale = ({ status, paymentStatus }) => {
-  if (status === "cancelled" || status === "pending" || paymentStatus === "pending") return false;
-  return paymentStatus === "success" || status === "delivered" || status === "dispatched";
+  if (status === "CANCELLED" || status === "PENDING" || paymentStatus === "PENDING") return false;
+  return paymentStatus === "SUCCESS" || status === "DELIVERED" || status === "DISPATCHED";
 };
 
 /** Whether the buyer still has to pay for the entry. */
 export const isAwaitingPayment = ({ status, paymentStatus }) =>
-  status === "pending" ||
-  paymentStatus === "pending" ||
-  (status === "confirmed" && Boolean(paymentStatus) && paymentStatus !== "success");
+  status !== "CANCELLED" &&
+  (status === "PENDING" ||
+    paymentStatus === "PENDING" ||
+    (status === "CONFIRMED" && Boolean(paymentStatus) && paymentStatus !== "SUCCESS"));
 
-export const sumPrices = (entries) => entries.reduce((sum, entry) => sum + entry.totalPrice, 0);
+export const sumSales = (entries) =>
+  entries.filter(isCountedSale).reduce((sum, entry) => sum + entry.totalPrice, 0);
 
 /** The three figures above the table. */
 export const summariseLedger = (entries) => [
-  { id: "sales", label: "Total Sales", value: formatCedis(sumPrices(entries.filter(isCountedSale))), icon: "sales" },
+  { id: "sales", label: "Total Sales", value: formatCurrency(sumSales(entries)), icon: "sales" },
   { id: "pending", label: "Pending Payments", value: `${entries.filter(isAwaitingPayment).length}`, icon: "pending" },
   { id: "transactions", label: "Total Transactions", value: `${entries.length}`, icon: "transactions" },
 ];
 
-/** The entries whose item name or transaction ID holds the query. */
-export const searchLedger = (entries, query) => {
+export const STATUS_FILTERS = [
+  { value: "all", label: "All statuses", matches: () => true },
+  { value: "awaiting", label: "Awaiting payment", matches: isAwaitingPayment },
+  { value: "paid", label: "Paid", matches: isCountedSale },
+  { value: "cancelled", label: "Cancelled", matches: (entry) => entry.status === "CANCELLED" },
+];
+
+export const EMPTY_FILTERS = { query: "", from: "", to: "", status: "all" };
+
+export const hasActiveFilters = (filters) =>
+  Boolean(filters.query.trim() || filters.from || filters.to || filters.status !== "all");
+
+/** A "YYYY-MM-DD" day as a moment in local time: its start, or its very end. */
+const dayBoundary = (day, end) => new Date(`${day}T${end ? "23:59:59.999" : "00:00:00"}`).getTime();
+
+const matchesQuery = (entry, query) => {
   const q = query.toLowerCase().trim();
-  if (!q) return entries;
-  return entries.filter((entry) => entry.name.toLowerCase().includes(q) || entry.trxId.toLowerCase().includes(q));
+  return !q || entry.name.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q);
+};
+
+const matchesDates = (entry, { from, to }) => {
+  const placed = new Date(entry.placedAt).getTime();
+  if (from && placed < dayBoundary(from, false)) return false;
+  if (to && placed > dayBoundary(to, true)) return false;
+  return true;
+};
+
+const statusFilterFor = (value) => STATUS_FILTERS.find((filter) => filter.value === value) ?? STATUS_FILTERS[0];
+
+/** The entries that match the search, the dates and the status chosen. */
+export const filterLedger = (entries, filters) => {
+  const status = statusFilterFor(filters.status);
+  return entries.filter(
+    (entry) => matchesQuery(entry, filters.query) && matchesDates(entry, filters) && status.matches(entry),
+  );
 };
 
 export const countPages = (count) => Math.max(1, Math.ceil(count / LEDGER_PAGE_SIZE));
@@ -129,20 +191,16 @@ export const listPageButtons = (currentPage, totalPages) => {
   return pages.flatMap((page, i) => (i > 0 && page - pages[i - 1] > 1 ? ["...", page] : [page]));
 };
 
-/** "Dec 01, 2026 - Dec 31, 2026", or "Select range" until both ends are set. */
+const formatDay = (day) => formatShortDate(new Date(`${day}T00:00:00`));
+
+/** "1 Nov 2026 – 30 Nov 2026", "From 1 Nov 2026", "Until …" or "All dates". */
 export const describeDateRange = ({ from, to }) => {
-  if (!from || !to) return "Select range";
-  return `${formatLedgerDate(from)} - ${formatLedgerDate(to)}`;
+  if (from && to) return `${formatDay(from)} – ${formatDay(to)}`;
+  if (from) return `From ${formatDay(from)}`;
+  if (to) return `Until ${formatDay(to)}`;
+  return "All dates";
 };
 
-export const STATUS_BADGES = {
-  pending: { label: "PENDING", className: "bg-orange-100 text-orange-600" },
-  confirmed: { label: "CONFIRMED", className: "bg-blue-100 text-blue-700" },
-  dispatched: { label: "DISPATCHED", className: "bg-violet-100 text-violet-700" },
-  delivered: { label: "DELIVERED", className: "bg-green-100 text-green-700" },
-  cancelled: { label: "CANCELLED", className: "bg-red-100 text-red-600" },
-  completed: { label: "COMPLETED", className: "bg-green-100 text-green-700" },
-  failed: { label: "FAILED", className: "bg-red-100 text-red-600" },
-};
+export const describeStatusFilter = (value) => statusFilterFor(value).label;
 
-export const statusBadgeFor = (status) => STATUS_BADGES[status] ?? STATUS_BADGES.pending;
+export const statusLabel = (status) => getStatusMeta(status).label;

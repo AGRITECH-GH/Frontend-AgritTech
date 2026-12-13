@@ -1,74 +1,106 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { ordersService } from "@/lib";
+import { useAuth } from "@/context/useAuth";
 import {
+  EMPTY_FILTERS,
   countPages,
   describeDateRange,
+  describeStatusFilter,
+  fetchAllOrders,
+  filterLedger,
+  hasActiveFilters,
   pageOf,
-  readLedgerEntries,
-  searchLedger,
-  sumPrices,
+  sumSales,
   summariseLedger,
+  toLedgerEntry,
 } from "@/lib/ledger";
 import { downloadLedgerPdf } from "@/lib/ledgerPdf";
 
-/** The farmer's orders as a searchable, paged ledger. */
+const LOAD_ERROR = "We couldn't load your sales. Check your connection and try again.";
+const PDF_ERROR = "We couldn't create the PDF. Please try again.";
+
+/** The farmer's orders as a searchable, filterable, paged ledger. */
 export function useLedger() {
+  const { user } = useAuth();
+  const sellerId = user?.id;
   const [transactions, setTransactions] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [dateRange, setDateRange] = useState({ from: "", to: "" });
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [pdfError, setPdfError] = useState("");
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      setTransactions(readLedgerEntries(await ordersService.getMyOrders({ limit: 100 })));
-    } catch (err) {
-      setError(err?.message || "Failed to load ledger entries");
+      const orders = await fetchAllOrders(ordersService.getMyOrders);
+      setTransactions(orders.map((order) => toLedgerEntry(order, sellerId)));
+    } catch {
+      setError(LOAD_ERROR);
       setTransactions([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sellerId]);
 
   useEffect(() => {
     fetchTransactions();
   }, [fetchTransactions]);
 
   const stats = useMemo(() => summariseLedger(transactions), [transactions]);
-  const filtered = useMemo(() => searchLedger(transactions, searchQuery), [transactions, searchQuery]);
-  const totalFiltered = sumPrices(filtered);
-  const formattedDateRange = describeDateRange(dateRange);
+  const filtered = useMemo(() => filterLedger(transactions, filters), [transactions, filters]);
+  const totalPages = countPages(filtered.length);
+  const page = Math.min(currentPage, totalPages);
+  const salesShown = sumSales(filtered);
+  const formattedDateRange = describeDateRange(filters);
 
-  const onSearch = (query) => {
-    setSearchQuery(query);
+  const changeFilter = (field, value) => {
+    setFilters((prev) => ({ ...prev, [field]: value }));
     setCurrentPage(1);
   };
 
-  const onDateChange = (field, value) => {
-    setDateRange((prev) => ({ ...prev, [field]: value }));
+  const clearFilters = () => {
+    setFilters(EMPTY_FILTERS);
     setCurrentPage(1);
   };
 
-  const onDownloadPDF = () => downloadLedgerPdf({ entries: filtered, period: formattedDateRange, total: totalFiltered });
+  const onDownloadPDF = () => {
+    setPdfError("");
+    try {
+      downloadLedgerPdf({
+        entries: filtered,
+        farmerName: user?.fullName,
+        period: formattedDateRange,
+        status: describeStatusFilter(filters.status),
+        sales: salesShown,
+      });
+    } catch {
+      setPdfError(PDF_ERROR);
+    }
+  };
 
   return {
     stats,
-    paginated: pageOf(filtered, currentPage),
+    paginated: pageOf(filtered, page),
     filtered,
-    totalPages: countPages(filtered.length),
-    currentPage,
+    totalPages,
+    currentPage: page,
     setCurrentPage,
-    totalFiltered,
-    searchQuery,
-    onSearch,
-    dateRange,
-    onDateChange,
+    salesShown,
+    filters,
+    searchQuery: filters.query,
+    onSearch: (query) => changeFilter("query", query),
+    onDateChange: changeFilter,
+    onStatusChange: (status) => changeFilter("status", status),
+    clearFilters,
+    isFiltering: hasActiveFilters(filters),
+    hasSales: transactions.length > 0,
     formattedDateRange,
     onDownloadPDF,
+    pdfError,
     loading,
     error,
+    retry: fetchTransactions,
   };
 }

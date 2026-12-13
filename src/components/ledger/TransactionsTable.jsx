@@ -1,68 +1,58 @@
 import LedgerToolbar from "@/components/ledger/LedgerToolbar";
 import LedgerRow from "@/components/ledger/LedgerRow";
+import LedgerEmpty from "@/components/ledger/LedgerEmpty";
 import LedgerPagination from "@/components/ledger/LedgerPagination";
 
-const COLUMNS = ["Date", "Transaction Details", "Quantity", "Total Price", "Status"];
+const COLUMNS = ["Date", "Items", "Quantity", "Amount", "Status"];
 
-/**
- * TransactionsTable – searchable, date-filterable, paginated ledger table.
- */
-const TransactionsTable = ({
-  transactions,
-  filtered,
-  searchQuery,
-  onSearch,
-  dateRange,
-  onDateChange,
-  formattedDateRange,
-  currentPage,
-  totalPages,
-  onPageChange,
-}) => (
+/** The farmer's orders: searchable, filterable by date and status, paged. */
+const TransactionsTable = ({ ledger }) => (
   <div className="rounded-2xl bg-white p-5 shadow-sm">
-    <LedgerToolbar
-      searchQuery={searchQuery}
-      onSearch={onSearch}
-      dateRange={dateRange}
-      onDateChange={onDateChange}
-      formattedDateRange={formattedDateRange}
-    />
+    {ledger.hasSales && (
+      <LedgerToolbar
+        filters={ledger.filters}
+        onSearch={ledger.onSearch}
+        onDateChange={ledger.onDateChange}
+        onStatusChange={ledger.onStatusChange}
+        isFiltering={ledger.isFiltering}
+        onClear={ledger.clearFilters}
+      />
+    )}
 
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead>
-          <tr className="border-b border-border/60">
-            {COLUMNS.map((column) => (
-              <th
-                key={column}
-                className="pb-3 text-left text-[11px] font-semibold uppercase tracking-wide text-muted"
-              >
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/40">
-          {transactions.length === 0 ? (
-            <tr>
-              <td colSpan={COLUMNS.length} className="py-10 text-center text-sm text-muted">
-                No transactions match your search.
-              </td>
+    {ledger.paginated.length === 0 ? (
+      <LedgerEmpty hasSales={ledger.hasSales} onClear={ledger.clearFilters} />
+    ) : (
+      <>
+        <table className="block w-full text-sm sm:table">
+          <thead className="sr-only sm:not-sr-only sm:table-header-group">
+            <tr className="border-b border-border/60">
+              {COLUMNS.map((column) => (
+                <th
+                  key={column}
+                  scope="col"
+                  className="pb-3 text-left text-[11px] font-semibold uppercase tracking-wide text-muted"
+                >
+                  {column}
+                </th>
+              ))}
             </tr>
-          ) : (
-            transactions.map((entry, index) => <LedgerRow key={entry.id} entry={entry} index={index} />)
-          )}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="block divide-y divide-border/40 sm:table-row-group">
+            {ledger.paginated.map((entry) => (
+              <LedgerRow key={entry.id} entry={entry} />
+            ))}
+          </tbody>
+        </table>
 
-    <LedgerPagination
-      shownCount={transactions.length}
-      totalCount={filtered.length}
-      currentPage={currentPage}
-      totalPages={totalPages}
-      onPageChange={onPageChange}
-    />
+        <LedgerPagination
+          shownCount={ledger.paginated.length}
+          totalCount={ledger.filtered.length}
+          currentPage={ledger.currentPage}
+          totalPages={ledger.totalPages}
+          onPageChange={ledger.setCurrentPage}
+        />
+      </>
+    )}
   </div>
 );
 

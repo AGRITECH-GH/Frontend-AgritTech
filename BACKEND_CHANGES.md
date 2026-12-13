@@ -376,6 +376,21 @@ says how, so the workaround can be removed once the backend is fixed.
   what's sent, and notes they're from the seller's newest listings when 12
   came back.
 
+### 31. Order lists leave out the payment status
+
+- **Where:** `getMyOrders` in `src/controllers/orderController.js`
+- **Problem:** the orders are sent with their items and buyer but not their
+  `payment`, so a farmer's ledger can't tell a paid order from an unpaid one.
+  "Total Sales" can only count delivered and dispatched orders, and "Pending
+  Payments" only counts pending orders: a confirmed order whose online
+  payment failed or is still waiting looks paid.
+- **Change:** add `payment: { select: { status: true, method: true, paidAt: true } }`
+  to the `include`.
+- **Frontend today:** the ledger already reads `payment.status` and uses it
+  as soon as it arrives; until then it judges by the order status alone.
+  It also counts only the farmer's own items in a shared basket, from
+  `items[].listing.seller.id`, which is already sent.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

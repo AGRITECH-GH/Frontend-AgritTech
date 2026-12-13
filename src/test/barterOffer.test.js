@@ -21,6 +21,8 @@ test("describes amounts with readable, plural units", () => {
   expect(describeAmount(1, "bag")).toBe("1 bag");
   expect(describeAmount(5, "KG")).toBe("5 kg");
   expect(describeAmount(8, undefined)).toBe("8");
+  expect(describeAmount(6, "BUNCH")).toBe("6 bunches");
+  expect(describeAmount(2, "box")).toBe("2 boxes");
   expect(describeListingDetails({ location: "Kumasi", quantityAvailable: 3, unit: "BAG" })).toBe("Kumasi · 3 bags available");
   expect(describeListingDetails({ quantity: 8 })).toBe("8 available");
 });

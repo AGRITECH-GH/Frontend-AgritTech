@@ -1,30 +1,37 @@
-import jsPDF from "jspdf";
-import "jspdf-autotable";
-import { formatCedis } from "@/lib/ledger";
+import { jsPDF } from "jspdf";
+import { autoTable } from "jspdf-autotable";
+import { formatAmount, statusLabel } from "@/lib/ledger";
 
-const HEAD = [["Date", "Transaction", "TRX ID", "Quantity", "Total Price", "Status"]];
+// jsPDF's built-in fonts have no cedi sign, so the PDF spells out GHS.
+const ghs = (amount) => `GHS ${formatAmount(amount)}`;
+
+const HEAD = [["Date", "Items", "Order", "Quantity", "Amount", "Status"]];
 
 const toPdfRow = (entry) => [
   `${entry.date} ${entry.time}`,
   entry.name,
-  entry.trxId,
+  `#${entry.orderNumber}`,
   entry.quantity,
-  `₵${entry.totalPrice.toFixed(2)}`,
-  entry.status.toUpperCase(),
+  ghs(entry.totalPrice),
+  statusLabel(entry.status),
 ];
 
-/** Saves the given ledger entries as ledger.pdf. */
-export function downloadLedgerPdf({ entries, period, total }) {
+/**
+ * Saves the given ledger entries as ledger.pdf, headed with whose ledger it
+ * is, which dates and statuses it covers and the sales it adds up to.
+ */
+export function downloadLedgerPdf({ entries, farmerName, period, status, sales }) {
   const doc = new jsPDF();
 
   doc.setFontSize(16);
   doc.text("Sales & Transaction Ledger", 14, 18);
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text(`Period: ${period}`, 14, 26);
-  doc.text(`Farmer: Farmer`, 14, 32);
-  doc.text(`Total: ${formatCedis(total)}`, 14, 38);
+  doc.text(`Farmer: ${farmerName || "—"}`, 14, 26);
+  doc.text(`Period: ${period}`, 14, 32);
+  doc.text(`Status: ${status}`, 14, 38);
+  doc.text(`Sales: ${ghs(sales)}`, 14, 44);
 
-  doc.autoTable({ head: HEAD, body: entries.map(toPdfRow), startY: 44, styles: { fontSize: 9 } });
+  autoTable(doc, { head: HEAD, body: entries.map(toPdfRow), startY: 50, styles: { fontSize: 9 } });
   doc.save("ledger.pdf");
 }
