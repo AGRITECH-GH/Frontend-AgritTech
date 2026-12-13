@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import RoleSetupRequired from "@/components/RoleSetupRequired";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -13,10 +14,14 @@ const Guarded = ({ access, children }) => {
   );
 };
 
-/** A page behind the checks its route asks for, with its own error boundary. */
+/**
+ * A page behind the checks its route asks for. Its error boundary clears
+ * when the address changes, so one page's crash doesn't follow the user.
+ */
 export default function GuardedPage({ page: Page, access }) {
+  const { pathname } = useLocation();
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={pathname}>
       <Guarded access={access}>
         <Page />
       </Guarded>

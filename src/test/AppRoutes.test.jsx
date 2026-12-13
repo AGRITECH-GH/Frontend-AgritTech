@@ -4,15 +4,16 @@
  * Every page is replaced by a stub that names itself.
  */
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
 import { useAuth } from "@/context/useAuth";
 import { authService } from "@/lib";
 import App from "@/App";
 
-const crash = vi.hoisted(() => ({ page: "" }));
+const crash = vi.hoisted(() => ({ page: "", message: "" }));
 const stubPage = vi.hoisted(() => (name) => ({
   default: () => {
-    if (crash.page === name) throw new Error(`${name} broke`);
+    if (crash.page === name) throw new Error(crash.message || `${name} broke`);
     return <h1>{`${name} page`}</h1>;
   },
 }));
@@ -96,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
   crash.page = "";
+  crash.message = "";
   vi.clearAllMocks();
 });
 
@@ -177,10 +179,16 @@ describe("pages for one role", () => {
     await opens(path, page, as(role));
   });
 
-  test("another role is sent to their own home", async () => {
+  test("another role is sent to their own home, and told why", async () => {
     renderAt("/admin/users", as("FARMER"));
     expect(await screen.findByRole("heading", { name: "Dashboard page" })).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent("/farmer/dashboard");
+    expect(screen.getByText("That page is for admin accounts.")).toBeInTheDocument();
+  });
+
+  test("a farmer sent from checkout is told it's for buyers", async () => {
+    renderAt("/checkout", as("FARMER"));
+    expect(await screen.findByText("That page is for buyer accounts.")).toBeInTheDocument();
   });
 
   test("a buyer can't open the farmer's pages", async () => {
@@ -203,53 +211,111 @@ describe("pages for one role", () => {
 });
 
 describe("a page that crashes", () => {
-  test("shows a way to try again instead of a blank screen", async () => {
+  beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    console.error.mockRestore();
+  });
+
+  test("shows a way to try again instead of a blank screen", async () => {
     crash.page = "Cart";
     renderAt("/cart");
-    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-    console.error.mockRestore();
+    expect(screen.getByRole("link", { name: "Go to marketplace" })).toHaveAttribute("href", "/marketplace");
+  });
+
+  test("doesn't follow the user to the next page", async () => {
+    const user = userEvent.setup();
+    crash.page = "Cart";
+    useAuth.mockReturnValue(signedOut);
+    render(
+      <MemoryRouter initialEntries={["/cart"]}>
+        <App />
+        <Link to="/features">Features</Link>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Something went wrong");
+
+    await user.click(screen.getByRole("link", { name: "Features" }));
+
+    expect(await screen.findByRole("heading", { name: "Features page" })).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+  });
+
+  test("a page whose code can't be downloaded offers to reload", async () => {
+    sessionStorage.setItem("fb_chunk_reload_at", String(Date.now()));
+    crash.page = "Pricing";
+    crash.message = "Failed to fetch dynamically imported module: /assets/Pricing-abc.js";
+    renderAt("/pricing");
+    expect(await screen.findByRole("alert")).toHaveTextContent("FarmBridge has been updated");
+    expect(screen.getByRole("button", { name: "Reload page" })).toBeInTheDocument();
+    sessionStorage.clear();
   });
 });
 
 describe("while the session is being checked", () => {
-  test("no page shows yet", () => {
+  test("no page shows yet, and screen readers hear it's loading", () => {
     renderAt("/marketplace", { isAuthenticated: false, loading: true, user: null });
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
   });
 });
 
 describe("page titles and indexing", () => {
   test.each([
-    ["/marketplace", "Marketplace | FarmBridge Ghana", "index,follow"],
-    ["/login", "Log In | FarmBridge Ghana", "index,follow"],
-    ["/signup", "Create Account | FarmBridge Ghana", "index,follow"],
-    ["/features", "Features | FarmBridge Ghana", "index,follow"],
-    ["/pricing", "Pricing | FarmBridge Ghana", "index,follow"],
-    ["/support", "Support | FarmBridge Ghana", "index,follow"],
-    ["/cart", "Cart | FarmBridge Ghana", "index,follow"],
-    ["/marketplace/l1", "Product Details | FarmBridge Ghana", "index,follow"],
-    ["/forgot-password", "FarmBridge | Ghana Agri Marketplace", "index,follow"],
-  ])("%s is titled %s", async (path, title, robotsTag) => {
+    ["/marketplace", "Marketplace | FarmBridge Ghana"],
+    ["/login", "Log In | FarmBridge Ghana"],
+    ["/signup", "Create Account | FarmBridge Ghana"],
+    ["/features", "Features | FarmBridge Ghana"],
+    ["/pricing", "Pricing | FarmBridge Ghana"],
+    ["/support", "Support | FarmBridge Ghana"],
+    ["/cart", "Cart | FarmBridge Ghana"],
+    ["/marketplace/l1", "Product Details | FarmBridge Ghana"],
+    ["/profile/u9", "Profile | FarmBridge Ghana"],
+  ])("%s is titled %s and may be listed by search engines", async (path, title) => {
     renderAt(path);
     await screen.findByRole("heading");
     expect(document.title).toBe(title);
-    expect(robots()).toBe(robotsTag);
+    expect(robots()).toBe("index,follow");
   });
 
   test.each([
-    ["/farmer/ledger", "FARMER"],
-    ["/admin/users", "ADMIN"],
-    ["/agent/farmers", "AGENT"],
-    ["/checkout", "BUYER"],
-    ["/orders", "BUYER"],
-    ["/messages", "BUYER"],
-    ["/profile", "BUYER"],
-  ])("%s is kept out of search results", async (path, role) => {
+    ["/farmer/ledger", "FARMER", "Sales ledger | FarmBridge Ghana"],
+    ["/farmer/inventory", "FARMER", "Inventory | FarmBridge Ghana"],
+    ["/admin/users", "ADMIN", "Admin: users | FarmBridge Ghana"],
+    ["/agent/farmers", "AGENT", "My farmers | FarmBridge Ghana"],
+    ["/checkout", "BUYER", "Checkout | FarmBridge Ghana"],
+    ["/orders/o1", "BUYER", "Order details | FarmBridge Ghana"],
+    ["/messages", "BUYER", "Messages | FarmBridge Ghana"],
+    ["/profile", "BUYER", "Your profile | FarmBridge Ghana"],
+  ])("%s is titled for its page and kept out of search results", async (path, role, title) => {
     renderAt(path, as(role));
     await screen.findByRole("heading");
-    expect(document.title).toBe("FarmBridge Ghana");
+    expect(document.title).toBe(title);
+    expect(robots()).toBe("noindex,nofollow");
+  });
+
+  test.each([
+    ["/forgot-password", "Reset your password | FarmBridge Ghana"],
+    ["/reset-password", "Choose a new password | FarmBridge Ghana"],
+    ["/verify-email", "Verify your email | FarmBridge Ghana"],
+    ["/verify-email-change", "Confirm your new email | FarmBridge Ghana"],
+    ["/payments/return", "Payment | FarmBridge Ghana"],
+    ["/auth/google/success", "Signing you in | FarmBridge Ghana"],
+  ])("one-off page %s is kept out of search results", async (path, title) => {
+    renderAt(path);
+    await screen.findByRole("heading");
+    expect(document.title).toBe(title);
+    expect(robots()).toBe("noindex,nofollow");
+  });
+
+  test("an unknown address is titled not found and kept out of search results", async () => {
+    renderAt("/no-such-page");
+    await screen.findByRole("heading");
+    expect(document.title).toBe("Page not found | FarmBridge Ghana");
     expect(robots()).toBe("noindex,nofollow");
   });
 });
