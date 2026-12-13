@@ -8,6 +8,7 @@ import {
   BarChart2,
   ShieldAlert,
   Settings,
+  Undo2,
   Menu,
   X,
   LogOut,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import logo from "@/assets/logo.svg";
 import { useAuth } from "@/context/useAuth";
+import { useRefundsOwedCount } from "@/hooks/useRefundsOwedCount";
 import { logger } from "@/lib/logger";
 import { toSidebarAdmin } from "@/lib/sidebarAdmin";
 
@@ -29,6 +31,7 @@ const navItems = [
   { label: "Active Listings", to: "/admin/listings", icon: ListChecks },
   { label: "User Management", to: "/admin/users", icon: Users },
   { label: "Disputes", to: "/admin/disputes", icon: ShieldAlert },
+  { label: "Refunds", to: "/admin/refunds", icon: Undo2 },
   { label: "Revenue Reports", to: "/admin/revenue", icon: BarChart2 },
   { label: "System Settings", to: "/admin/settings", icon: Settings },
 ];
@@ -38,7 +41,16 @@ const navItems = [
  *
  * Shows the signed-in admin from the auth context.
  */
-const AdminNavContent = ({ admin, onNavigate }) => {
+const REFUNDS_PATH = "/admin/refunds";
+
+const WaitingCount = ({ count }) => (
+  <span className="ml-auto rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+    {count}{" "}
+    <span className="sr-only">waiting</span>
+  </span>
+);
+
+const AdminNavContent = ({ admin, refundsOwed, onNavigate }) => {
   const navigate = useNavigate();
   const { logout } = useAuth();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -118,7 +130,8 @@ const AdminNavContent = ({ admin, onNavigate }) => {
             }
           >
             <Icon className="h-4 w-4 shrink-0" />
-            {label}
+            {label}{" "}
+            {to === REFUNDS_PATH && refundsOwed > 0 && <WaitingCount count={refundsOwed} />}
           </NavLink>
         ))}
       </nav>
@@ -177,13 +190,14 @@ const AdminNavContent = ({ admin, onNavigate }) => {
 const AdminSidebar = () => {
   const { user } = useAuth();
   const admin = toSidebarAdmin(user);
+  const refundsOwed = useRefundsOwedCount();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden h-screen w-60 shrink-0 flex-col overflow-y-auto overflow-x-hidden border-r border-border/60 bg-white lg:flex">
-        <AdminNavContent admin={admin} onNavigate={() => {}} />
+        <AdminNavContent admin={admin} refundsOwed={refundsOwed} onNavigate={() => {}} />
       </aside>
 
       {/* Mobile hamburger */}
@@ -220,6 +234,7 @@ const AdminSidebar = () => {
         </button>
         <AdminNavContent
           admin={admin}
+          refundsOwed={refundsOwed}
           onNavigate={() => setMobileOpen(false)}
         />
       </aside>
