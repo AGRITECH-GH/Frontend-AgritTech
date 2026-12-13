@@ -18,10 +18,13 @@ export const deriveStockStatus = (stockLevel, maxStock) => {
   return "active";
 };
 
-// The listing's own status wins over stock: PAUSED listings are drafts.
+// DRAFT was never published; PAUSED was, and is taken down for now.
+const UNPUBLISHED_STATUSES = ["PAUSED", "INACTIVE", "DRAFT"];
+
+// The listing's own status wins over stock: unpublished listings show as drafts.
 const statusFromListingStatus = (listingStatus, stockLevel, maxStock) => {
   const rawStatus = String(listingStatus || "").toUpperCase();
-  if (rawStatus === "PAUSED") return "draft";
+  if (UNPUBLISHED_STATUSES.includes(rawStatus)) return "draft";
   if (rawStatus === "SOLD") return "outofstock";
   return deriveStockStatus(stockLevel, maxStock);
 };
@@ -77,10 +80,6 @@ export const extractListing = (response) => {
   if (!response || typeof response !== "object") return null;
   return response.listing || response.data?.listing || response.data || response;
 };
-
-// PAUSED is the API's only unpublished state; drafts and paused listings are
-// the same thing. DRAFT is the table row's own status, used as a fallback.
-const UNPUBLISHED_STATUSES = ["PAUSED", "INACTIVE", "DRAFT"];
 
 /** Form values for the edit modal, from the API listing or else the table row. */
 export const toEditableProduct = (listing, fallback = {}) => {

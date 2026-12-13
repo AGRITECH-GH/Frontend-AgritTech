@@ -47,8 +47,8 @@ export const useCart = () => {
     }
   }, [isAuthenticated]);
 
-  // Add item to cart
-  const addItem = useCallback(
+  // Change how much of an item is in the cart
+  const setItemQuantity = useCallback(
     async (listingId, quantity) => {
       setError("");
       try {
@@ -59,14 +59,11 @@ export const useCart = () => {
           return nextCart;
         }
 
-        const response = await cartService.addItemToCart({
-          listingId,
-          quantity,
-        });
+        const response = await cartService.setCartItemQuantity(listingId, quantity);
         await fetchCart();
         return response;
       } catch (err) {
-        const errorMsg = err?.message || "Failed to add item to cart";
+        const errorMsg = err?.message || "Failed to update quantity";
         setError(errorMsg);
         throw err;
       }
@@ -151,7 +148,7 @@ export const useCart = () => {
     loading,
     error,
     fetchCart,
-    addItem,
+    setItemQuantity,
     removeItem,
     validateCart,
     clearCart,

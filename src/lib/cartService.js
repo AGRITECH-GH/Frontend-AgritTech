@@ -20,12 +20,23 @@ const cartService = {
   getCart: () => api.apiFetch("/api/cart", { method: "GET" }),
 
   /**
-   * Add item to cart, or change its quantity
+   * Add item to cart, on top of any quantity already there
    * @param {Object} data - { listingId, quantity }
    * @returns {Promise}
    */
   addItemToCart: (data) =>
     thenNotify(api.apiFetch("/api/cart/items", { method: "POST", body: JSON.stringify(data) })),
+
+  /**
+   * Replace the quantity of an item that is in the cart
+   * @param {string} listingId
+   * @param {number} quantity
+   * @returns {Promise}
+   */
+  setCartItemQuantity: (listingId, quantity) =>
+    thenNotify(
+      api.apiFetch(`/api/cart/items/${listingId}`, { method: "PUT", body: JSON.stringify({ quantity }) }),
+    ),
 
   /**
    * Remove item from cart

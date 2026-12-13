@@ -31,7 +31,7 @@ export default function Cart() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const toast = useToast();
-  const { cart, validationResult, loading, error, addItem, removeItem, validateCart, clearCart } =
+  const { cart, validationResult, loading, error, setItemQuantity, removeItem, validateCart, clearCart } =
     useCart();
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState("");
@@ -72,7 +72,7 @@ export default function Cart() {
         await removeItem(listingId);
         return;
       }
-      await addItem(listingId, nextQuantity);
+      await setItemQuantity(listingId, nextQuantity);
     } catch (err) {
       logger.error("Failed to update quantity:", err);
       toast.error(err?.message || "Failed to update quantity. Please try again.");
