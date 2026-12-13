@@ -2,7 +2,7 @@
  * Acceptance tests for a user's public profile: who they are, their
  * figures, their listings and their latest reviews.
  */
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { profileService } from "@/lib";
@@ -77,7 +77,7 @@ test("loads the profile and the first page of reviews, announcing that it's load
   await loaded();
   expect(profileService.getPublicProfile).toHaveBeenCalledWith("f1");
   expect(profileService.getPublicReviews).toHaveBeenCalledWith("f1", { page: 1, limit: 5 });
-  expect(document.title).toBe("ama mensah, farmer in Ashanti | FarmBridge");
+  await waitFor(() => expect(document.title).toBe("ama mensah, farmer in Ashanti | FarmBridge"));
 });
 
 test("says who they are in words", async () => {
