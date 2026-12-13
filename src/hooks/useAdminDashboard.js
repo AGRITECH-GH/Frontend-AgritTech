@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { useAdminDashboardData } from "@/hooks/useAdminDashboardData";
 import { useAdminUsers } from "@/hooks/useAdminUsers";
 import { useAdminUserActions } from "@/hooks/useAdminUserActions";
-import { buildDashboardReportRows, reportFileName } from "@/lib/adminDashboard";
+import { buildDashboardReportRows, reportFileName } from "@/lib/adminReport";
 import { extractUsers, normalizeUser } from "@/lib/adminUsers";
 import { triggerCsvDownload } from "@/lib/csvDownload";
 
