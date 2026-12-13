@@ -391,6 +391,89 @@ says how, so the workaround can be removed once the backend is fixed.
   It also counts only the farmer's own items in a shared basket, from
   `items[].listing.seller.id`, which is already sent.
 
+### 32. Admin stats have no revenue and count every listing
+
+- **Where:** `getDashboardStats` in `src/controllers/adminController.js`
+- **Problem:** the stats are `totalUsers`, `totalListings`, `totalOrders`
+  and `totalBarterRequests`. There is no revenue figure, and
+  `totalListings` counts drafts, paused and sold-out listings too, so the
+  dashboard can't show "active listings" or "platform revenue".
+- **Change:** add `activeListings` (status `ACTIVE`) and a revenue figure,
+  e.g. the sum of successful payments, or the platform's commission on
+  them once that exists.
+- **Frontend today:** shows "Total Listings" from `totalListings`, and
+  "Platform Revenue" as "—" with "Not available yet". It reads
+  `activeListings` and `platformRevenue` as soon as they're sent.
+
+### 33. An agent's farmers come without activity or commission
+
+- **Where:** `getMyFarmers` in `src/controllers/agentController.js`
+- **Problem:** each farmer carries `isVerified`, `isActive` and their
+  listings, but nothing about when they were last active or what
+  commission the agent has earned on their sales.
+- **Change:** add `lastActivity` (e.g. latest listing update or order) and
+  `totalCommission` per farmer, and `profilePhotoUrl` to the `select`.
+- **Frontend today:** shows both as "—" with "Not available yet", and
+  formats them as soon as they're sent.
+
+### 34. An unknown order status filter crashes the admin orders list
+
+- **Where:** `getAllOrders` in `src/controllers/adminController.js`
+- **Problem:** `status` from the query goes straight into the Prisma
+  `where`, so any value outside the `OrderStatus` enum (a typo, or lower
+  case) returns a 500 instead of a clear error.
+- **Change:** check `status` against the enum (case-insensitively) and
+  reply 400 "Unknown order status" for anything else. Also return
+  `totalPages: 1`, not 0, when there are no orders.
+- **Frontend today:** offers only the five real statuses in a list, and
+  counts at least one page whatever the reply says.
+
+### 35. No revenue summary for the admin
+
+- **Where:** new, e.g. `GET /api/admin/revenue`
+- **Problem:** the sidebar's "Revenue Reports" page can only list orders;
+  nothing totals what was sold. Pairs with #32 (admin stats lack revenue).
+- **Change:** return delivered-order revenue for a date range (total, by
+  month, by region, platform commission), counting only paid orders once
+  #31's payment status exists.
+- **Frontend today:** the page is titled "Orders" and says revenue totals
+  aren't available yet; it will gain summary cards once this is sent.
+
+### 36. Farmers can't list their payments
+
+- **Where:** new, e.g. `GET /api/payments/mine` in `src/routes/paymentRoutes.js`
+- **Problem:** there is no way for a farmer to see the payments made for
+  their sales (amount, method, when it was confirmed), so the activity
+  history can't show them.
+- **Change:** return the payments on the farmer's orders, newest first and
+  paged like orders, with the order id, amount, method, status and
+  `paidAt`.
+- **Frontend today:** the activity history has no "Payments" filter; it
+  can add one as soon as this exists.
+
+### 37. Barter offers aren't paged
+
+- **Where:** `getMyBarterRequests` in `src/controllers/barterController.js`
+- **Problem:** `page` and `limit` are ignored; every offer the farmer ever
+  sent or received comes back at once, and the reply has no `pagination`.
+- **Change:** accept `page` and `limit` (default 20), and return
+  `pagination: { page, limit, total, totalPages }` like orders do. Also
+  validate `status` against `BarterStatus` (it goes into Prisma raw today,
+  as in #34).
+- **Frontend today:** loads them all, and pages only orders.
+
+### 38. Admin figures can't be limited to a date range
+
+- **Where:** `getDashboardStats` in `src/controllers/adminController.js`
+- **Problem:** every figure is an all-time count; there's no way to ask for
+  the last 7 or 30 days, so the overview's old "Last 30 Days" button
+  changed nothing.
+- **Change:** accept `from` and `to` (ISO dates) and count users, listings,
+  orders and (with #32) revenue created in that range, alongside the
+  all-time totals.
+- **Frontend today:** shows all-time figures and has no date range button;
+  it can add one when this exists.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

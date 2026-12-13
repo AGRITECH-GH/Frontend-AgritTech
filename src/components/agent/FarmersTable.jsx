@@ -1,4 +1,16 @@
 import { Search, SlidersHorizontal, MoreVertical, User } from "lucide-react";
+import { NOT_AVAILABLE } from "@/lib/agentFarmers";
+
+/** A value, or "—" that says it isn't available yet. */
+const Known = ({ value }) =>
+  value === NOT_AVAILABLE ? (
+    <span title="Not available yet">
+      <span aria-hidden="true">{NOT_AVAILABLE}</span>
+      <span className="sr-only">Not available yet</span>
+    </span>
+  ) : (
+    value
+  );
 
 const statusConfig = {
   verified: {
@@ -12,6 +24,10 @@ const statusConfig = {
   pending: {
     label: "PENDING",
     class: "bg-yellow-100 text-yellow-700",
+  },
+  suspended: {
+    label: "SUSPENDED",
+    class: "bg-red-100 text-red-700",
   },
 };
 
@@ -132,12 +148,12 @@ const FarmersTable = ({ farmers, searchQuery, onSearchChange, onAction }) => (
 
                   {/* Last activity */}
                   <td className="py-3 pr-4 text-foreground/70">
-                    {farmer.lastActivity}
+                    <Known value={farmer.lastActivity} />
                   </td>
 
                   {/* Total commission */}
                   <td className="py-3 pr-4 font-semibold text-foreground">
-                    {farmer.totalCommission}
+                    <Known value={farmer.totalCommission} />
                   </td>
 
                   {/* Actions */}

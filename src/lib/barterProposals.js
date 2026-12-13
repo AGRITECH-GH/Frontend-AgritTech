@@ -2,7 +2,7 @@
  * Barter proposals: reading them from the server, and how the page tabs,
  * searches, sorts and counts them.
  */
-import { getIdentifier } from "@/lib/dashboardUtils";
+import { getIdentifier } from "@/lib/entities";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { describeAmount as describeQuantity } from "@/lib/marketplaceListings";
 

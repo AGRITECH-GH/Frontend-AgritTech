@@ -3,7 +3,7 @@
  * and how it describes them.
  */
 import { normalizeBarterRequests } from "@/lib/barterProposals";
-import { isOwnedByUser, toArray } from "@/lib/dashboardUtils";
+import { isOwnedByUser, toArray } from "@/lib/entities";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { describeAmount, describeListingPrice } from "@/lib/marketplaceListings";
 import { formatCurrency, getStatusMeta } from "@/lib/orderUtils";
@@ -73,6 +73,10 @@ export const describeOfferDate = (proposal) => formatShortDate(proposal.createdA
 
 const ACTIVITY_TITLES = { PENDING: "New order" };
 
+/** "New order", "Order delivered", "Order cancelled". */
+export const describeOrderEventTitle = (status) =>
+  ACTIVITY_TITLES[status] || `Order ${getStatusMeta(status).label.toLowerCase()}`;
+
 /** The latest orders as activity items, each opening its order. */
 export const buildRecentActivity = (orders) =>
   orders.slice(0, DASHBOARD_ACTIVITY_LIMIT).map((order) => {
@@ -81,7 +85,7 @@ export const buildRecentActivity = (orders) =>
     return {
       id: order.id,
       status,
-      title: ACTIVITY_TITLES[status] || `Order ${getStatusMeta(status).label.toLowerCase()}`,
+      title: describeOrderEventTitle(status),
       detail: `${formatCurrency(order.totalPrice)}${buyer ? ` from ${buyer}` : ""}`,
       date: formatShortDate(order.createdAt),
       to: `/orders/${order.id}`,

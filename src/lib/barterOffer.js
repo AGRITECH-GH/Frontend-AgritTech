@@ -2,7 +2,7 @@
  * The create barter form: which listings a farmer can ask for and offer,
  * checking the offer, and what is sent.
  */
-import { getIdentifier } from "@/lib/dashboardUtils";
+import { getIdentifier } from "@/lib/entities";
 import { getListingOwnerId, normalizeId } from "@/lib/barterProposals";
 import { describeAmount } from "@/lib/marketplaceListings";
 

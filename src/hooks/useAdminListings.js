@@ -19,10 +19,11 @@ export const TYPING_DELAY_MS = 300;
 /**
  * The admin listings page: its filters, the page it is on, and what the
  * server sent back. Typed filters wait for a pause; choices apply at once.
- * The last results stay on screen while the next ones load.
+ * The last results stay on screen while the next ones load. `initialLocation`
+ * starts the list filtered to one place, e.g. from the overview's region card.
  */
-export function useAdminListings() {
-  const [filters, setFilters] = useState(EMPTY_LISTING_FILTERS);
+export function useAdminListings({ initialLocation = "" } = {}) {
+  const [filters, setFilters] = useState({ ...EMPTY_LISTING_FILTERS, location: initialLocation });
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
   const [attempt, setAttempt] = useState(0);
@@ -33,7 +34,7 @@ export function useAdminListings() {
   const [error, setError] = useState("");
 
   // The filters as of the last pause in typing. Clearing skips the wait.
-  const [typed, setTyped] = useState(EMPTY_LISTING_FILTERS);
+  const [typed, setTyped] = useState(filters);
   useEffect(() => {
     const timer = setTimeout(() => setTyped(filters), TYPING_DELAY_MS);
     return () => clearTimeout(timer);

@@ -1,7 +1,7 @@
 const Loader = () => {
   return (
-    <div className="min-h-screen bg-surface px-4 py-6 sm:px-6">
-      <div className="mx-auto w-full max-w-6xl animate-pulse space-y-6">
+    <div role="status" aria-label="Loading" className="min-h-screen bg-surface px-4 py-6 sm:px-6">
+      <div aria-hidden="true" className="mx-auto w-full max-w-6xl animate-pulse space-y-6">
         <div className="h-12 w-full rounded-2xl bg-gray-200" />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

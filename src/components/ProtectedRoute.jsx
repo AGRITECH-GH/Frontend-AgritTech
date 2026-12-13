@@ -1,8 +1,24 @@
-import { useAuth } from "@/context/useAuth";
+import { useContext, useEffect, useRef } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { useAuth } from "@/context/useAuth";
+import { ToastContext } from "@/context/useToast";
 import { getLoginPathFrom } from "@/lib/authRedirect";
 import Loader from "@/components/ui/loader";
-import { getHomePath } from "@/lib/roleHome";
+import { describeWrongRole, getHomePath } from "@/lib/roleHome";
+
+/** Sends another role home, saying why. */
+const WrongRole = ({ role, allowedRoles }) => {
+  const toast = useContext(ToastContext);
+  const told = useRef(false);
+
+  useEffect(() => {
+    if (told.current || !toast) return;
+    told.current = true;
+    toast.addToast({ type: "info", title: "Taken to your home page", message: describeWrongRole(allowedRoles) });
+  }, [toast, allowedRoles]);
+
+  return <Navigate to={getHomePath(role)} replace />;
+};
 
 export default function ProtectedRoute({ children, allowedRoles = [] }) {
   const { isAuthenticated, loading, user } = useAuth();
@@ -12,11 +28,8 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
   // Signing in brings the user back here.
   if (!isAuthenticated) return <Navigate to={getLoginPathFrom(location)} replace />;
 
-  if (allowedRoles.length > 0) {
-    const currentRole = user?.role;
-    if (!currentRole || !allowedRoles.includes(currentRole)) {
-      return <Navigate to={getHomePath(currentRole)} replace />;
-    }
+  if (allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {
+    return <WrongRole role={user?.role} allowedRoles={allowedRoles} />;
   }
 
   return children;
