@@ -416,6 +416,29 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Frontend today:** shows both as "—" with "Not available yet", and
   formats them as soon as they're sent.
 
+### 34. An unknown order status filter crashes the admin orders list
+
+- **Where:** `getAllOrders` in `src/controllers/adminController.js`
+- **Problem:** `status` from the query goes straight into the Prisma
+  `where`, so any value outside the `OrderStatus` enum (a typo, or lower
+  case) returns a 500 instead of a clear error.
+- **Change:** check `status` against the enum (case-insensitively) and
+  reply 400 "Unknown order status" for anything else. Also return
+  `totalPages: 1`, not 0, when there are no orders.
+- **Frontend today:** offers only the five real statuses in a list, and
+  counts at least one page whatever the reply says.
+
+### 35. No revenue summary for the admin
+
+- **Where:** new, e.g. `GET /api/admin/revenue`
+- **Problem:** the sidebar's "Revenue Reports" page can only list orders;
+  nothing totals what was sold. Pairs with #32 (admin stats lack revenue).
+- **Change:** return delivered-order revenue for a date range (total, by
+  month, by region, platform commission), counting only paid orders once
+  #31's payment status exists.
+- **Frontend today:** the page is titled "Orders" and says revenue totals
+  aren't available yet; it will gain summary cards once this is sent.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the

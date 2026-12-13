@@ -143,7 +143,7 @@ export const ROUTES = [
   { path: "/admin/dashboard", page: Pages.AdminDashboard, access: admin, title: "Admin dashboard" },
   { path: "/admin/listings", page: Pages.AdminListings, access: admin, title: "Admin: listings" },
   { path: "/admin/users", page: Pages.AdminUsers, access: admin, title: "Admin: users" },
-  { path: "/admin/revenue", page: Pages.AdminRevenue, access: admin, title: "Admin: revenue" },
+  { path: "/admin/revenue", page: Pages.AdminRevenue, access: admin, title: "Admin: orders" },
   { path: "/admin/settings", page: Pages.AdminSettings, access: admin, title: "Admin: settings" },
   { path: "/admin/disputes", page: Pages.AdminDisputes, access: admin, title: "Admin: disputes" },
   { path: "/admin/kyc", page: Pages.AdminKYC, access: admin, title: "Admin: KYC reviews" },
