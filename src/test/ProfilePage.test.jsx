@@ -6,6 +6,7 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { authService } from "@/lib";
+import agentsService from "@/lib/agentsService";
 import { useAuth } from "@/context/useAuth";
 import Profile from "@/pages/Profile";
 
@@ -20,6 +21,9 @@ vi.mock("@/lib", () => ({
         resendVerificationEmail: vi.fn(),
         resubmitKYC: vi.fn(),
     },
+}));
+vi.mock("@/lib/agentsService", () => ({
+    default: { getCommissionRange: vi.fn(), getMyCommission: vi.fn(), updateCommissionRate: vi.fn() },
 }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/hooks/useAvailableAgents", () => ({
@@ -75,6 +79,11 @@ const renderProfile = (user = FARMER, { history = ["/previous", "/profile"] } = 
 const formWithHeading = (name) => screen.getByRole("heading", { name }).closest("form");
 const image = (name, type = "image/jpeg") => new File(["img"], name, { type });
 const photoInput = (container) => container.querySelector('input[type="file"][accept^="image/png"]');
+
+beforeEach(() => {
+    agentsService.getCommissionRange.mockResolvedValue({ min: 2, max: 10, suggested: 5 });
+    agentsService.getMyCommission.mockResolvedValue({ commissionRate: "5" });
+});
 
 afterEach(() => {
     vi.clearAllMocks();
@@ -478,5 +487,67 @@ describe("Profile page: close account", () => {
 
         expect(await within(form).findByText("Wrong password")).toBeInTheDocument();
         expect(logout).not.toHaveBeenCalled();
+    });
+});
+
+describe("Profile page: commission rate", () => {
+    const AGENT = { ...FARMER, role: "AGENT" };
+    const rateInput = () => screen.getByLabelText("New rate (%)");
+    const updateButton = () => screen.getByRole("button", { name: "Update rate" });
+    const typeRate = async (rate) => {
+        await userEvent.clear(rateInput());
+        await userEvent.type(rateInput(), rate);
+    };
+
+    test("is only there for agents", () => {
+        renderProfile();
+
+        expect(screen.queryByRole("heading", { name: "Commission Rate" })).not.toBeInTheDocument();
+        expect(agentsService.getMyCommission).not.toHaveBeenCalled();
+    });
+
+    test("shows the current rate and saves a new one", async () => {
+        agentsService.updateCommissionRate.mockResolvedValue({ message: "Commission rate updated" });
+        renderProfile(AGENT);
+        expect(await screen.findByText("Current rate: 5%")).toBeInTheDocument();
+        expect(updateButton()).toBeDisabled();
+
+        await typeRate("7.5");
+        await userEvent.click(updateButton());
+
+        expect(agentsService.updateCommissionRate).toHaveBeenCalledWith(7.5);
+        expect(await screen.findByText("Commission rate updated")).toBeInTheDocument();
+        expect(screen.getByText("Current rate: 7.5%")).toBeInTheDocument();
+    });
+
+    test("refuses a rate outside the range without asking the server", async () => {
+        renderProfile(AGENT);
+        await screen.findByText("Current rate: 5%");
+
+        await typeRate("11");
+        await userEvent.click(updateButton());
+
+        expect(screen.getByRole("alert")).toHaveTextContent("Enter a rate from 2% to 10%.");
+        expect(agentsService.updateCommissionRate).not.toHaveBeenCalled();
+    });
+
+    test("shows why saving failed and keeps the current rate", async () => {
+        agentsService.updateCommissionRate.mockRejectedValue(new Error("Too many requests"));
+        renderProfile(AGENT);
+        await screen.findByText("Current rate: 5%");
+
+        await typeRate("6");
+        await userEvent.click(updateButton());
+
+        expect(await screen.findByText("Too many requests")).toBeInTheDocument();
+        expect(screen.getByText("Current rate: 5%")).toBeInTheDocument();
+    });
+
+    test("a rate can still be set when the current one can't be loaded", async () => {
+        agentsService.getMyCommission.mockRejectedValue(new Error("offline"));
+        renderProfile(AGENT);
+
+        expect(await screen.findByText(/couldn't load your current rate/)).toBeInTheDocument();
+        expect(rateInput()).toBeEnabled();
     });
 });

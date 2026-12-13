@@ -8,6 +8,7 @@ import EmailVerificationCard from "@/components/profile/EmailVerificationCard";
 import KycCard from "@/components/profile/KycCard";
 import AgentSupportCard from "@/components/profile/AgentSupportCard";
 import ProfileDetailsForm from "@/components/profile/ProfileDetailsForm";
+import CommissionRateForm from "@/components/profile/CommissionRateForm";
 import ChangeEmailForm from "@/components/profile/ChangeEmailForm";
 import ChangePasswordForm from "@/components/profile/ChangePasswordForm";
 import CloseAccountForm from "@/components/profile/CloseAccountForm";
@@ -64,6 +65,7 @@ export default function Profile() {
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.5fr_1fr]">
               <div className="space-y-5">
                 <ProfileDetailsForm user={user} updateUser={updateUser} isAgent={isAgent} />
+                {isAgent && <CommissionRateForm />}
                 <ChangeEmailForm currentEmail={user?.email} />
               </div>
 
