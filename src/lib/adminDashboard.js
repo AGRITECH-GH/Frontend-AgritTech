@@ -1,9 +1,8 @@
 /**
- * The admin dashboard's figures, users table, weekly listings chart and
- * regional focus card.
+ * The admin overview's figures, weekly new-listings chart and regional
+ * focus card.
  */
 import { toNumber } from "@/lib/entities";
-import { formatShortDate } from "@/lib/farmerDashboard";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { formatCurrency } from "@/lib/orderUtils";
 
@@ -197,47 +196,6 @@ export const buildRegionalFocusFromListings = (listings) => {
     imageUrl: top.listings.map(getListingImageUrl).find(Boolean) || null,
   };
 };
-
-/** "2026-12-13", for the report's file name. */
-const isoDay = (date) => date.toISOString().slice(0, 10);
-
-export const reportFileName = (date) =>
-  `farmbridge-admin-report-${isoDay(date)}.csv`;
-
-/** The rows of the overview's CSV report. */
-export const buildDashboardReportRows = ({
-  generatedAt,
-  stats,
-  chartData,
-  regionalFocus,
-  users,
-  usersFailed,
-}) => [
-  ["Report generated", generatedAt],
-  [""],
-  ["Summary"],
-  ...stats.map((item) => [item.label, item.value]),
-  [""],
-  ["New listings", "This week", "Last week"],
-  ...chartData.map((item) => [item.day, item.current, item.previous]),
-  [""],
-  ["Regional focus", regionalFocus?.title || "N/A"],
-  ["Regional notes", regionalFocus?.description || "N/A"],
-  [""],
-  ["Users"],
-  ...(usersFailed
-    ? [["Couldn't be loaded"]]
-    : [
-        ["Name", "Email", "Role", "Status", "Date joined"],
-        ...users.map((user) => [
-          user.name,
-          user.email,
-          user.role,
-          user.isActive ? "Active" : "Suspended",
-          formatShortDate(user.joinedAt) || "Unknown",
-        ]),
-      ]),
-];
 
 /** Whether any day has a new listing. */
 export const hasListingActivity = (chartData) =>
