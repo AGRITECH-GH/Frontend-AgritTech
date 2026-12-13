@@ -205,21 +205,56 @@ describe("Inventory page", () => {
 
     const editStock = async (productName, stock) => {
         await userEvent.click(within(rowFor(productName)).getByLabelText("Edit product"));
-        const stockInput = await screen.findByLabelText("Quantity Available");
+        const stockInput = await screen.findByLabelText("In stock");
         await userEvent.clear(stockInput);
         await userEvent.type(stockInput, String(stock));
         await userEvent.click(screen.getByRole("button", { name: /save/i }));
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     };
 
-    test("setting stock to zero shows the product as out of stock", async () => {
+    test("setting stock to zero isn't saved, since the server would ignore it", async () => {
         listingsService.getListingById.mockResolvedValue({ listing: MAIZE });
         await renderInventory();
 
-        await editStock("Maize", 0);
+        await userEvent.click(within(rowFor("Maize")).getByLabelText("Edit product"));
+        const stockInput = await screen.findByLabelText("In stock");
+        await userEvent.clear(stockInput);
+        await userEvent.type(stockInput, "0");
+        await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-        expect(rowFor("Maize")).toHaveTextContent("Out of Stock");
-        expect(rowFor("Maize")).toHaveTextContent("0% full");
+        expect(stockInput).toHaveAccessibleDescription(expect.stringContaining("Switch off Published"));
+        expect(listingsService.updateListing).not.toHaveBeenCalled();
+        expect(rowFor("Maize")).toHaveTextContent("80% full");
+    });
+
+    test("a listing with no minimum order saves without one", async () => {
+        listingsService.getListingById.mockResolvedValue({ listing: { ...MAIZE, minimumOrderQty: null } });
+        await renderInventory();
+
+        await editStock("Maize", 50);
+
+        expect(listingsService.updateListing.mock.calls[0][1]).not.toHaveProperty("minimumOrderQty");
+        expect(listingsService.updateListing.mock.calls[0][1]).not.toHaveProperty("category");
+    });
+
+    test("if the photos fail after saving, the editor stays open and says so", async () => {
+        listingsService.getListingById.mockResolvedValue({
+            listing: { ...MAIZE, images: [{ imageUrl: "https://img.test/maize.jpg", isPrimary: true }] },
+        });
+        listingsService.uploadListingImages.mockRejectedValue(new Error("API request failed"));
+        await renderInventory();
+
+        await userEvent.click(within(rowFor("Maize")).getByLabelText("Edit product"));
+        const editor = await screen.findByRole("dialog", { name: "Edit product" });
+        expect(within(editor).getByRole("img", { name: "Current photo 1" })).toHaveAttribute("src", "https://img.test/maize.jpg");
+        await userEvent.upload(editor.querySelector('input[type="file"]'), new File(["x"], "new.png", { type: "image/png" }));
+        await userEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
+
+        expect(await within(editor).findByRole("alert")).toHaveTextContent(
+            "Your changes were saved, but the photos didn't upload. Check your connection and try again.",
+        );
+        expect(listingsService.updateListing).toHaveBeenCalled();
+        expect(screen.getByRole("dialog", { name: "Edit product" })).toBeInTheDocument();
     });
 
     test("lowering stock below a fifth shows the product as low stock", async () => {
@@ -284,7 +319,7 @@ describe("Inventory page", () => {
 
     const openEditor = async (productName) => {
         await userEvent.click(within(rowFor(productName)).getByLabelText("Edit product"));
-        return screen.findByRole("dialog", { name: "Edit Product" });
+        return screen.findByRole("dialog", { name: "Edit product" });
     };
 
     test("the editor's fields are labelled", async () => {
@@ -293,10 +328,10 @@ describe("Inventory page", () => {
 
         const editor = await openEditor("Maize");
 
-        expect(within(editor).getByLabelText("Product Name")).toHaveValue("Maize");
-        expect(within(editor).getByLabelText("Price Per Unit")).toHaveValue(12.5);
+        expect(within(editor).getByLabelText("Product name")).toHaveValue("Maize");
+        expect(within(editor).getByLabelText("Price")).toHaveValue(12.5);
         expect(within(editor).getByLabelText("Unit")).toHaveValue("KG");
-        expect(within(editor).getByLabelText("Price Negotiable")).not.toBeChecked();
+        expect(within(editor).getByLabelText("Price negotiable")).not.toBeChecked();
         expect(within(editor).getByRole("switch", { name: "Published" })).toBeChecked();
     });
 

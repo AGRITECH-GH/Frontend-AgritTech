@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import CheckoutHeader from "@/components/checkout/CheckoutHeader";
 import CheckoutError from "@/components/checkout/CheckoutError";
@@ -73,7 +73,7 @@ const CheckoutBody = () => {
 export default function Checkout() {
   return (
     <div className="min-h-screen bg-[#f5f6f1] text-foreground">
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="mx-auto w-full max-w-7xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
         <CheckoutHeader />
         <CheckoutBody />

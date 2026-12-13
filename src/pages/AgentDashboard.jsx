@@ -7,6 +7,7 @@ import AgentLayout from "@/components/agent/AgentLayout";
 import StatCard from "@/components/dashboard/StatCard";
 import FarmersTable from "@/components/agent/FarmersTable";
 import RegisterFarmerModal from "@/components/agent/RegisterFarmerModal";
+import { describeRegistered } from "@/lib/farmerRegistration";
 import Skeleton from "@/components/ui/skeleton";
 import AgentDashboardSkeleton from "@/components/agent/AgentDashboardSkeleton";
 
@@ -30,15 +31,8 @@ const AgentDashboard = () => {
   } = useAgentDashboard();
 
   const sidebarAgent = {
-    name:
-      authUser?.fullName ||
-      authUser?.name ||
-      authUser?.username ||
-      "Agent",
-    role:
-      authUser?.role ||
-      authUser?.userType ||
-      authUser?.accountType,
+    name: authUser?.fullName || authUser?.name || authUser?.username || "Agent",
+    role: authUser?.role || authUser?.userType || authUser?.accountType,
     avatarUrl:
       authUser?.profilePhotoUrl ||
       authUser?.avatarUrl ||
@@ -64,7 +58,7 @@ const AgentDashboard = () => {
     const result = await registerFarmer(formData);
     if (result.success) {
       setIsRegisterModalOpen(false);
-      setSuccessMessage(result.message || "Farmer registered successfully.");
+      setSuccessMessage(describeRegistered(result.name));
     }
     return result;
   };
@@ -161,12 +155,13 @@ const AgentDashboard = () => {
         )}
       </main>
 
-      <RegisterFarmerModal
-        isOpen={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSubmit={handleRegisterFarmer}
-        isSubmitting={registeringFarmer}
-      />
+      {isRegisterModalOpen && (
+        <RegisterFarmerModal
+          onClose={() => setIsRegisterModalOpen(false)}
+          onSubmit={handleRegisterFarmer}
+          isSubmitting={registeringFarmer}
+        />
+      )}
     </AgentLayout>
   );
 };

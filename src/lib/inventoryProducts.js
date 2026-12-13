@@ -1,7 +1,7 @@
 // Mapping between API listings and inventory table rows, and the rules for
 // a product's stock status. Status values: active, low, outofstock, draft.
 
-import { getPrimaryListingImageUrl } from "@/lib/listingImages";
+import { getListingImageGalleryUrls, getPrimaryListingImageUrl } from "@/lib/listingImages";
 
 export const PRODUCT_UNITS = ["KG", "BAG", "CRATE", "PIECE", "LITRE", "BUNDLE"];
 
@@ -105,6 +105,7 @@ export const toEditableProduct = (listing, fallback = {}) => {
     ),
     negotiable: Boolean(safeListing.negotiable ?? fallback.negotiable ?? false),
     unit: safeListing.unit || fallback.unit || "KG",
+    imageUrls: listing ? getListingImageGalleryUrls(listing) : [fallback.imageUrl].filter(Boolean),
     status: UNPUBLISHED_STATUSES.includes(statusValue) ? "draft" : "active",
   };
 };

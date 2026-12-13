@@ -89,27 +89,23 @@ export function useAgentDashboard() {
     );
   }, [farmers, searchQuery]);
 
+  /**
+   * Registers a farmer from the form's data. On success the farmer joins
+   * the list; on failure the server's status and message come back so the
+   * form can say what to change.
+   */
   const registerFarmer = async (farmerData) => {
     setRegisteringFarmer(true);
     try {
       const response = await agentsService.registerFarmer(farmerData);
-      const newFarmer = normalizeFarmer(response, farmerData);
+      const fallback = { fullName: farmerData.get("fullName"), region: farmerData.get("region") };
+      const newFarmer = normalizeFarmer(response, fallback);
       setFarmers((prev) => [newFarmer, ...prev]);
       setFarmersLoadError("");
-      return {
-        success: true,
-        message: "Farmer registered successfully.",
-      };
+      return { success: true, name: newFarmer.name };
     } catch (err) {
       logger.error("Failed to register farmer:", err);
-      const friendlyMessage =
-        err?.message === "Agent profile not found"
-          ? "Complete your agent profile setup before registering farmers."
-          : err?.message || "Unable to register farmer at the moment.";
-      return {
-        success: false,
-        message: friendlyMessage,
-      };
+      return { success: false, status: err?.status, message: err?.message || "" };
     } finally {
       setRegisteringFarmer(false);
     }

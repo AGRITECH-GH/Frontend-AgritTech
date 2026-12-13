@@ -199,9 +199,10 @@ says how, so the workaround can be removed once the backend is fixed.
   proposal is created first, so the photos are lost.
 - **Change:** register the route (with the upload middleware the controller
   expects) for the requester only.
-- **Frontend today:** when the upload fails after the proposal was created,
-  the barter form closes and the page says the proposal was sent without its
-  photos, so nobody resubmits and sends it twice.
+- **Frontend today:** the barter form doesn't offer photos, since every
+  upload would fail. Once the route exists, bring back the photo field and
+  upload from commit 647faf9 (`OfferPhotosField`, `useOfferPhotos`), which
+  uploads after the proposal is created and says so if the photos fail.
 
 ### 17. Unpaid online orders keep their stock
 
@@ -314,6 +315,82 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Frontend today:** shows a plain placeholder instead of photos and leaves
   the unit off amounts it can't name.
 
+### 27. Barter offers aren't checked
+
+- **Where:** `createBarterRequest` in `src/controllers/barterController.js`
+- **Problem:** the offered listing only has to belong to the requester: it
+  can be paused, sold or expired. `offeredQuantity` is parsed but never
+  checked, so it can be zero, negative or more than the listing holds. The
+  same farmer can also send any number of pending requests for the same
+  listing.
+- **Change:** require the offered listing to be `ACTIVE`; reject a quantity
+  that isn't a positive number or exceeds its `quantityAvailable`; answer 409
+  when the requester already has a pending request for the target listing.
+- **Frontend today:** offers only active listings, caps the amount at what
+  the listing holds, and shows "You already have an open offer for this
+  listing." for a 409.
+
+### 28. Listing updates ignore zero and empty values
+
+- **Where:** `updateListing` in `src/controllers/listingController.js`
+- **Problem:** fields are only written when they're truthy
+  (`...(quantityAvailable && {...})`), so a farmer can't set stock to 0 or
+  clear a description: the request succeeds and nothing changes.
+  `minimumOrderQty` must be a positive number when sent, so it can't be
+  cleared either (0 and `null` answer 400 "Invalid minimum order
+  quantity"). The check that the minimum isn't above the stock only runs
+  when `quantity` is sent, never against `quantityAvailable`.
+- **Change:** write a field whenever it's present (`!== undefined`), allow
+  `quantityAvailable: 0` and an empty description, accept `null` to clear
+  `minimumOrderQty`, and compare the minimum against the stock that will
+  result from the update.
+- **Frontend today:** the product editor refuses stock of 0 ("Switch off
+  Published to hide it from buyers instead"), refuses removing a
+  description, sends the minimum only when it's set, and checks the
+  minimum against the stock itself.
+
+### 29. Every photo upload becomes the main photo
+
+- **Where:** `uploadListingImages` in `src/controllers/listingController.js`
+- **Problem:** each upload marks its first file `isPrimary` and numbers
+  `sortOrder` from 0 again, so a listing that already has photos ends up
+  with several main photos and clashing orders. Nothing caps the total, so
+  repeated uploads can add any number of photos.
+- **Change:** only make a photo primary when the listing has none, continue
+  `sortOrder` after the existing photos, and refuse an upload that would
+  take the listing past 5 photos.
+- **Frontend today:** the product editor shows the current photos and only
+  lets the farmer add up to 5 in total.
+
+### 30. Public profiles show unpublished listings
+
+- **Where:** `getPublicUserProfile` and `getUserStats` in
+  `src/controllers/userController.js`
+- **Problem:** the portfolio is the seller's 12 newest listings whatever
+  their status, so anyone can see drafts, paused and sold-out listings, and
+  `totalListings` counts them too. A seller with many old listings can show
+  none that are for sale, because only the newest 12 are sent.
+- **Change:** send only `ACTIVE` listings with stock, count those for
+  `totalListings`, and page the portfolio like the reviews.
+- **Frontend today:** shows and counts only active listings with stock from
+  what's sent, and notes they're from the seller's newest listings when 12
+  came back.
+
+### 31. Order lists leave out the payment status
+
+- **Where:** `getMyOrders` in `src/controllers/orderController.js`
+- **Problem:** the orders are sent with their items and buyer but not their
+  `payment`, so a farmer's ledger can't tell a paid order from an unpaid one.
+  "Total Sales" can only count delivered and dispatched orders, and "Pending
+  Payments" only counts pending orders: a confirmed order whose online
+  payment failed or is still waiting looks paid.
+- **Change:** add `payment: { select: { status: true, method: true, paidAt: true } }`
+  to the `include`.
+- **Frontend today:** the ledger already reads `payment.status` and uses it
+  as soon as it arrives; until then it judges by the order status alone.
+  It also counts only the farmer's own items in a shared basket, from
+  `items[].listing.seller.id`, which is already sent.
+
 ## Product decisions with a backend side
 
 - **Tax.** Nothing in the backend charges tax: orders and Paystack use the
@@ -343,3 +420,10 @@ says how, so the workaround can be removed once the backend is fixed.
 - **Reviewing listings before they go live.** Nothing reviews a listing before
   it is published. The marketplace no longer calls listings "verified". If they
   should be reviewed, that needs a review state and an admin queue.
+- **Agents choosing farmers' passwords.** `registerFarmerAsAgent` takes a
+  password from the agent and creates the farmer's account with it, already
+  marked as verified. The agent knows the password for good, and nothing
+  makes the farmer change it. The form now lets the agent show the password
+  to pass it on and tells them to share it. Decide whether agents should
+  send an invite link instead, or whether the farmer must set a new password
+  on first sign-in.

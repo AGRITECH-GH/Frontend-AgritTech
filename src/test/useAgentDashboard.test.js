@@ -112,3 +112,46 @@ describe("useAgentDashboard", () => {
         ]);
     });
 });
+
+describe("registering a farmer", () => {
+    const formFor = (fullName, region) => {
+        const data = new FormData();
+        data.append("fullName", fullName);
+        data.append("region", region);
+        return data;
+    };
+
+    test("adds the farmer to the top of the list and gives back their name", async () => {
+        agentsService.registerFarmer.mockResolvedValue({ farmer: { id: 9, fullName: "Ama Mensah", region: "Ashanti" } });
+        const { result } = await renderLoadedHook();
+
+        let outcome;
+        await act(async () => {
+            outcome = await result.current.registerFarmer(formFor("Ama Mensah", "Ashanti"));
+        });
+
+        expect(outcome).toEqual({ success: true, name: "Ama Mensah" });
+        expect(result.current.farmers[0]).toEqual(expect.objectContaining({ name: "Ama Mensah", location: "Ashanti" }));
+    });
+
+    test("falls back to what was sent when the server doesn't echo the farmer", async () => {
+        agentsService.registerFarmer.mockResolvedValue({});
+        const { result } = await renderLoadedHook();
+        let outcome;
+        await act(async () => {
+            outcome = await result.current.registerFarmer(formFor("Esi Owusu", "Volta"));
+        });
+        expect(outcome.name).toBe("Esi Owusu");
+    });
+
+    test("a failure gives back the server's status and message", async () => {
+        agentsService.registerFarmer.mockRejectedValue(Object.assign(new Error("Email already exists"), { status: 409 }));
+        const { result } = await renderLoadedHook();
+        let outcome;
+        await act(async () => {
+            outcome = await result.current.registerFarmer(formFor("Ama Mensah", "Ashanti"));
+        });
+        expect(outcome).toEqual({ success: false, status: 409, message: "Email already exists" });
+        expect(result.current.registeringFarmer).toBe(false);
+    });
+});

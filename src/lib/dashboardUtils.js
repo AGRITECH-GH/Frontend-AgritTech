@@ -1,4 +1,3 @@
-import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 
 // ---------------------------------------------------------------------------
 // General Utilities
@@ -299,51 +298,6 @@ export const isOwnedByUser = (entity, userId) => {
     null;
 
   return ownerId === userId;
-};
-
-export const normalizeListingForDashboard = (listing) => {
-  const quantity = Number(listing.quantity) || 0;
-  const available = Number(listing.quantityAvailable) || 0;
-  const percentRemaining = quantity > 0 ? (available / quantity) * 100 : 0;
-
-  return {
-    id: listing.id || listing._id,
-    name: listing.title || "Unnamed Product",
-    stock: `${available} ${listing.unit || "KG"}`,
-    price: `₵${(Number(listing.pricePerUnit) || 0).toFixed(2)}`,
-    trend:
-      percentRemaining >= 70
-        ? "Stable"
-        : percentRemaining >= 30
-          ? "Medium"
-          : "Low",
-    trendDir:
-      percentRemaining >= 70
-        ? "stable"
-        : percentRemaining >= 30
-          ? "down"
-          : "down",
-    imageUrl: getPrimaryListingImageUrl(listing) || null,
-  };
-};
-
-export const extractBarterOffers = (response) => {
-  if (Array.isArray(response)) return response;
-  if (!response || typeof response !== "object") return [];
-
-  const candidates = [
-    response.barter,
-    response.barterRequests,
-    response.barters,
-    response.requests,
-    response.items,
-    response.data?.barterRequests,
-    response.data?.requests,
-    response.data,
-  ];
-
-  const firstArray = candidates.find(Array.isArray);
-  return firstArray || [];
 };
 
 // ---------------------------------------------------------------------------

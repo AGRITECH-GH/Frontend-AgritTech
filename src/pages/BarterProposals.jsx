@@ -32,12 +32,8 @@ const BarterProposals = () => {
     setShowCreateModal(true);
   };
 
-  const onCreated = async ({ photosFailed } = {}) => {
-    actions.setNotice(
-      photosFailed
-        ? { tone: "warning", message: "Your proposal was sent, but its photos couldn't be uploaded. It's on its way without them." }
-        : { tone: "success", message: "Your proposal was sent." },
-    );
+  const onCreated = async () => {
+    actions.setNotice({ tone: "success", message: "Your offer was sent." });
     await proposals.refreshQuietly();
   };
 

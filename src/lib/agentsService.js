@@ -42,14 +42,15 @@ const agentsService = {
     }),
 
   /**
-   * Register farmer as agent
-   * @param {Object} farmerData - { fullName, email, password, region, phoneNumber, nationalIdNumber, farmRegistrationNumber, businessCertificateNumber }
-   * @returns {Promise}
+   * Register a farmer as their agent.
+   * @param {FormData} farmerData - fullName, email, password, region, phoneNumber,
+   *   and the files nationalId, farmRegistration and businessCertificate
+   * @returns {Promise} { message, farmer }
    */
   registerFarmer: (farmerData) =>
     api.apiFetch("/api/agents/register-farmer", {
       method: "POST",
-      body: JSON.stringify(farmerData),
+      body: farmerData,
     }),
 
   /**

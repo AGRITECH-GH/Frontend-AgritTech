@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import SeoMeta from "@/components/SeoMeta";
 import MarketplaceSkeleton from "@/components/ui/MarketplaceSkeleton";
@@ -33,7 +33,7 @@ const Marketplace = () => {
   if (!market.hasLoaded) {
     return (
       <div className="min-h-screen bg-[#f5f6f1] text-foreground">
-        <Navbar minimal />
+        <MarketplaceNavbar />
         <main className="pb-12 pt-6">
           <MarketplaceHero />
           <section className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -58,7 +58,7 @@ const Marketplace = () => {
         canonicalPath="/marketplace"
         jsonLd={jsonLd}
       />
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="pb-12 pt-6">
         <MarketplaceHero />
         <CategoryChips categories={categories} selected={market.filters.category} onSelect={market.chooseCategory} />

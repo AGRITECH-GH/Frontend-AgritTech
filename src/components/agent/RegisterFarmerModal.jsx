@@ -1,386 +1,157 @@
-import { useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { useId } from "react";
+import DocumentField from "@/components/agent/registerFarmer/DocumentField";
+import FormActions from "@/components/agent/registerFarmer/FormActions";
+import FormField from "@/components/agent/registerFarmer/FormField";
+import PasswordInput from "@/components/agent/registerFarmer/PasswordInput";
+import { inputClass } from "@/components/agent/registerFarmer/fieldStyles";
+import ModalDialog from "@/components/ui/ModalDialog";
+import { useFarmerRegistration } from "@/hooks/useFarmerRegistration";
 import { GHANA_REGIONS } from "@/lib/ghanaRegions";
+import { KYC_DOCUMENTS, PASSWORD_HINT } from "@/lib/farmerRegistration";
 
+/**
+ * An agent registering a farmer they work with. Mount it only while open:
+ * closing it throws away what was typed, password and documents included.
+ */
+const RegisterFarmerModal = ({ onClose, onSubmit, isSubmitting }) => {
+  const baseId = useId();
+  const idFor = (field) => `${baseId}-${field}`;
+  const form = useFarmerRegistration({
+    onSubmit,
+    onInvalid: (field) => document.getElementById(idFor(field))?.focus(),
+  });
+  const { values, errors, change, leave } = form;
 
-const INITIAL_FORM = {
-  fullName: "",
-  email: "",
-  password: "",
-  region: "",
-  phoneNumber: "",
-  nationalIdImage: null,
-  farmRegistrationImage: null,
-  businessCertificateImage: null,
-};
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const phonePattern = /^\+?[0-9\s()-]{7,20}$/;
-
-const RegisterFarmerModal = ({ isOpen, onClose, onSubmit, isSubmitting }) => {
-  const [formData, setFormData] = useState(INITIAL_FORM);
-  const [errors, setErrors] = useState({});
-  const [submitError, setSubmitError] = useState("");
-
-  const handleClose = () => {
-    setErrors({});
-    setSubmitError("");
-    onClose();
-  };
-
-  const isValid = useMemo(
-    () =>
-      formData.fullName.trim() &&
-      emailPattern.test(formData.email.trim()) &&
-      formData.password.length >= 8 &&
-      formData.region &&
-      phonePattern.test(formData.phoneNumber.trim()) &&
-      formData.nationalIdImage &&
-      formData.farmRegistrationImage &&
-      formData.businessCertificateImage,
-    [formData],
-  );
-
-  const validate = () => {
-    const nextErrors = {};
-
-    if (!formData.fullName.trim()) {
-      nextErrors.fullName = "Full name is required.";
-    }
-
-    if (!emailPattern.test(formData.email.trim())) {
-      nextErrors.email = "Enter a valid email address.";
-    }
-
-    if (formData.password.length < 8) {
-      nextErrors.password = "Password must be at least 8 characters.";
-    }
-
-    if (!formData.region) {
-      nextErrors.region = "Please select a region.";
-    }
-
-    if (!phonePattern.test(formData.phoneNumber.trim())) {
-      nextErrors.phoneNumber = "Enter a valid phone number.";
-    }
-
-    if (!formData.nationalIdImage) {
-      nextErrors.nationalIdImage = "National ID image is required.";
-    }
-
-    if (!formData.farmRegistrationImage) {
-      nextErrors.farmRegistrationImage = "Farm registration image is required.";
-    }
-
-    if (!formData.businessCertificateImage) {
-      nextErrors.businessCertificateImage =
-        "Business certificate image is required.";
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: "" }));
-    }
-    if (submitError) {
-      setSubmitError("");
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    const payload = new FormData();
-    payload.append("fullName", formData.fullName.trim());
-    payload.append("email", formData.email.trim());
-    payload.append("password", formData.password);
-    payload.append("region", formData.region);
-    payload.append("phoneNumber", formData.phoneNumber.trim());
-    payload.append("nationalId", formData.nationalIdImage);
-    payload.append("farmRegistration", formData.farmRegistrationImage);
-    payload.append("businessCertificate", formData.businessCertificateImage);
-
-    const result = await onSubmit(payload);
-
-    if (result?.success) {
-      setFormData(INITIAL_FORM);
-      return;
-    }
-
-    setSubmitError(
-      result?.message || "Unable to register farmer. Please try again.",
-    );
-  };
-
-  if (!isOpen) return null;
+  // The props every text-like control shares, for one field.
+  const textProps = (field) => ({
+    value: values[field],
+    onChange: (e) => change(field, e.target.value),
+    onBlur: () => leave(field),
+  });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
-      <div className="absolute inset-0" onClick={handleClose} aria-hidden="true" />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="register-farmer-title"
-        className="relative z-[101] w-full max-w-xl rounded-2xl border border-border/60 bg-white p-5 shadow-xl sm:p-6"
+    <ModalDialog
+      id={idFor("dialog")}
+      title="Register a farmer"
+      description="Create an account for a farmer you work with. An admin will check their documents."
+      size="lg"
+      onDismiss={isSubmitting ? undefined : onClose}
+    >
+      <form
+        onSubmit={form.submit}
+        noValidate
+        autoComplete="off"
+        className="mt-5 space-y-4"
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h2
-              id="register-farmer-title"
-              className="text-lg font-bold text-foreground"
-            >
-              Register New Farmer
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Add a farmer and assign their region.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="rounded-full p-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
-            aria-label="Close modal"
+        <FormField
+          id={idFor("fullName")}
+          label="Full name"
+          hint="As it appears on their ID."
+          error={errors.fullName}
+        >
+          {(field) => (
+            <input
+              {...field}
+              {...textProps("fullName")}
+              type="text"
+              autoComplete="off"
+              className={inputClass(errors.fullName)}
+            />
+          )}
+        </FormField>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField id={idFor("email")} label="Email" error={errors.email}>
+            {(field) => (
+              <input
+                {...field}
+                {...textProps("email")}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                className={inputClass(errors.email)}
+              />
+            )}
+          </FormField>
+          <FormField
+            id={idFor("password")}
+            label="Password"
+            hint={PASSWORD_HINT}
+            error={errors.password}
           >
-            <X className="h-4 w-4" />
-          </button>
+            {(field) => (
+              <PasswordInput
+                {...field}
+                {...textProps("password")}
+                invalid={Boolean(errors.password)}
+              />
+            )}
+          </FormField>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="fullName"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-            >
-              Full Name
-            </label>
-            <input
-              id="fullName"
-              type="text"
-              value={formData.fullName}
-              onChange={(e) => handleChange("fullName", e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              placeholder="e.g. Kwame Nkrumah"
-            />
-            {errors.fullName && (
-              <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => handleChange("email", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                placeholder="farmer@example.com"
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-red-600">{errors.email}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                value={formData.password}
-                onChange={(e) => handleChange("password", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                placeholder="At least 8 characters"
-              />
-              {errors.password && (
-                <p className="mt-1 text-xs text-red-600">{errors.password}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="region"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Region
-              </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField id={idFor("region")} label="Region" error={errors.region}>
+            {(field) => (
               <select
-                id="region"
-                value={formData.region}
-                onChange={(e) => handleChange("region", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+                {...field}
+                {...textProps("region")}
+                className={inputClass(errors.region)}
               >
-                <option value="">Select a region</option>
+                <option value="">Choose a region</option>
                 {GHANA_REGIONS.map((region) => (
                   <option key={region} value={region}>
                     {region}
                   </option>
                 ))}
               </select>
-              {errors.region && (
-                <p className="mt-1 text-xs text-red-600">{errors.region}</p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="phoneNumber"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Phone Number
-              </label>
+            )}
+          </FormField>
+          <FormField
+            id={idFor("phoneNumber")}
+            label="Phone number"
+            error={errors.phoneNumber}
+          >
+            {(field) => (
               <input
-                id="phoneNumber"
+                {...field}
+                {...textProps("phoneNumber")}
                 type="tel"
-                value={formData.phoneNumber}
-                onChange={(e) => handleChange("phoneNumber", e.target.value)}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                placeholder="e.g. +233 20 123 4567"
+                autoComplete="off"
+                placeholder="020 123 4567"
+                className={inputClass(errors.phoneNumber)}
               />
-              {errors.phoneNumber && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.phoneNumber}
-                </p>
-              )}
-            </div>
-          </div>
+            )}
+          </FormField>
+        </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="nationalIdImage"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                National ID Image
-              </label>
-              <input
-                id="nationalIdImage"
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => {
-                  handleChange("nationalIdImage", e.target.files?.[0] || null);
-                }}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-              {formData.nationalIdImage && (
-                <p className="mt-1 text-xs text-green-600">
-                  ✓ {formData.nationalIdImage.name}
-                </p>
-              )}
-              {errors.nationalIdImage && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.nationalIdImage}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="farmRegistrationImage"
-                className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-              >
-                Farm Registration Image
-              </label>
-              <input
-                id="farmRegistrationImage"
-                type="file"
-                accept="image/*,.pdf"
-                onChange={(e) => {
-                  handleChange(
-                    "farmRegistrationImage",
-                    e.target.files?.[0] || null,
-                  );
-                }}
-                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-              {formData.farmRegistrationImage && (
-                <p className="mt-1 text-xs text-green-600">
-                  ✓ {formData.farmRegistrationImage.name}
-                </p>
-              )}
-              {errors.farmRegistrationImage && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.farmRegistrationImage}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="businessCertificateImage"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted"
-            >
-              Business Certificate Image
-            </label>
-            <input
-              id="businessCertificateImage"
-              type="file"
-              accept="image/*,.pdf"
-              onChange={(e) => {
-                handleChange(
-                  "businessCertificateImage",
-                  e.target.files?.[0] || null,
-                );
-              }}
-              className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
+        <fieldset className="space-y-4">
+          <legend className="mb-2 text-sm font-semibold text-foreground">
+            Their documents
+          </legend>
+          {KYC_DOCUMENTS.map((doc) => (
+            <DocumentField
+              key={doc.field}
+              id={idFor(doc.field)}
+              document={doc}
+              file={values[doc.field]}
+              error={errors[doc.field]}
+              onChoose={form.chooseDocument}
             />
-            {formData.businessCertificateImage && (
-              <p className="mt-1 text-xs text-green-600">
-                ✓ {formData.businessCertificateImage.name}
-              </p>
-            )}
-            {errors.businessCertificateImage && (
-              <p className="mt-1 text-xs text-red-600">
-                {errors.businessCertificateImage}
-              </p>
-            )}
-          </div>
+          ))}
+        </fieldset>
 
-          {submitError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {submitError}
-            </div>
-          )}
+        {form.submitError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {form.submitError}
+          </p>
+        )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="rounded-xl border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-surface"
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-70"
-              disabled={!isValid || isSubmitting}
-            >
-              {isSubmitting ? "Registering..." : "Register Farmer"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormActions isSubmitting={isSubmitting} onCancel={onClose} />
+      </form>
+    </ModalDialog>
   );
 };
 

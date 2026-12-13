@@ -1,5 +1,6 @@
 // Orders API Service
 import api from "./api";
+import { notifyCartChanged } from "./cartService";
 
 const ordersService = {
   /**
@@ -7,11 +8,17 @@ const ordersService = {
    * @param {Object} orderData - { paymentMethod, deliveryAddress, notes? }
    * @returns {Promise} { message, order }
    */
+  // The server empties the cart once the order is placed.
   placeOrder: (orderData) =>
-    api.apiFetch("/api/orders", {
-      method: "POST",
-      body: JSON.stringify(orderData),
-    }),
+    api
+      .apiFetch("/api/orders", {
+        method: "POST",
+        body: JSON.stringify(orderData),
+      })
+      .then((response) => {
+        notifyCartChanged();
+        return response;
+      }),
 
   /**
    * Get user's orders

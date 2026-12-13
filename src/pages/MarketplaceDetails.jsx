@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import SeoMeta from "@/components/SeoMeta";
 import MarketplaceDetailsSkeleton from "@/components/ui/MarketplaceDetailsSkeleton";
@@ -68,7 +68,7 @@ const MarketplaceDetails = () => {
         canonicalPath={id ? `/marketplace/${id}` : "/"}
         jsonLd={productJsonLd}
       />
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
         {loading ? (
           <MarketplaceDetailsSkeleton />

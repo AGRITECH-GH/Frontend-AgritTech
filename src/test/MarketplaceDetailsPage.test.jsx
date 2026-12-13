@@ -20,7 +20,7 @@ vi.mock("@/lib/chatService", () => ({ getOrCreateConversation: vi.fn() }));
 vi.mock("@/lib/negotiationsService", () => ({ makeOffer: vi.fn() }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
 vi.mock("@/context/useToast", () => ({ useToast: vi.fn() }));
-vi.mock("@/components/Navbar", () => ({ default: () => <nav aria-label="site" /> }));
+vi.mock("@/components/marketplace/navbar/MarketplaceNavbar", () => ({ default: () => <nav aria-label="site" /> }));
 vi.mock("@/components/Footer", () => ({ default: () => <footer /> }));
 
 const LISTING = {

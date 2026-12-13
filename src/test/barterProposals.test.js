@@ -25,7 +25,7 @@ describe("normalizeBarterRequest", () => {
     expect(p.otherPartyName).toBe("Kofi");
     expect(p.otherPartyId).toBe("kofi");
     expect(p.sides.give.title).toBe("Tomatoes");
-    expect(p.sides.get).toEqual({ title: "Maize", amount: "3 bag", imageUrl: "https://img.test/maize.jpg" });
+    expect(p.sides.get).toEqual({ title: "Maize", amount: "3 bags", imageUrl: "https://img.test/maize.jpg" });
   });
 
   test("sees a sent proposal from the sender's side, naming the listing's seller", () => {
@@ -68,7 +68,7 @@ describe("wording", () => {
   const received = normalizeBarterRequest(request(), "me");
 
   test("says what accepting commits the user to", () => {
-    expect(describeStatusChange(received, "accepted")).toMatch(/give Tomatoes for 3 bag Maize/);
+    expect(describeStatusChange(received, "accepted")).toMatch(/give Tomatoes for 3 bags Maize/);
     expect(describeStatusChange(received, "rejected")).toMatch(/Kofi will see that you rejected/);
   });
 

@@ -1,4 +1,4 @@
-import Navbar from "@/components/Navbar";
+import MarketplaceNavbar from "@/components/marketplace/navbar/MarketplaceNavbar";
 import Footer from "@/components/Footer";
 import ResultsPagination from "@/components/ui/ResultsPagination";
 import { OrderRow } from "@/components/orders/OrderRow";
@@ -38,7 +38,7 @@ export default function BuyerOrdersView({ list, role, paymentNotice, onDismissPa
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f6f1] text-foreground">
-      <Navbar minimal />
+      <MarketplaceNavbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
         <BuyerOrdersHeader isBuyer={isBuyer} />
         {list.single ? (

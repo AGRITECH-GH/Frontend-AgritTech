@@ -123,7 +123,7 @@ describe("Barter Proposals page: the list", () => {
 
     test("shows amounts in the offer's own unit, and none when it isn't known", async () => {
         renderPage();
-        expect(within(await cardFor("Abena Darko")).getByText("4 litre")).toBeInTheDocument();
+        expect(within(await cardFor("Abena Darko")).getByText("4 litres")).toBeInTheDocument();
         const esi = within(await cardFor("Esi Owusu"));
         expect(esi.getByText("cassava")).toBeInTheDocument();
         expect(esi.getByText("15")).toBeInTheDocument();

@@ -1,221 +1,107 @@
-import { useContext, useState, useEffect } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "@/context/useAuth";
-import { listingsService, ordersService, barterService } from "@/lib";
-import { logger } from "@/lib/logger";
+import { barterService, listingsService, ordersService } from "@/lib";
+import { describeUpdateError } from "@/lib/barterProposals";
+import { getIdentifier, toArray } from "@/lib/dashboardUtils";
 import {
-  toArray,
-  getIdentifier,
-  isOwnedByUser,
-  normalizeListingForDashboard,
-  extractBarterOffers
-} from "@/lib/dashboardUtils";
+  DASHBOARD_PRODUCT_LIMIT,
+  buildDashboardStats,
+  buildRecentActivity,
+  describeDashboardLoadError,
+  pickDashboardProducts,
+  pickWaitingOffers,
+  readTotal,
+} from "@/lib/farmerDashboard";
+import { logger } from "@/lib/logger";
 
+const EMPTY = { products: [], activeListings: 0, ordersToHandle: 0, offers: [], activity: [] };
 
+/**
+ * The farmer dashboard's data, loaded together: their active listings,
+ * orders waiting for them, barter offers waiting for a reply and recent
+ * orders. Answering an offer takes it off the list.
+ */
 export function useDashboard() {
   const auth = useContext(AuthContext);
   const user = auth?.user || null;
+  const userId = getIdentifier(user) ? String(getIdentifier(user)) : null;
 
-  const currentUserId = getIdentifier(user);
+  const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [listings, setListings] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [barterOffers, setBarterOffers] = useState([]);
-  const [activity, setActivity] = useState([]);
-  const [processingOfferId, setProcessingOfferId] = useState(null);
-  const [actionNotice, setActionNotice] = useState(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [updating, setUpdating] = useState(null);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!user) return;
+    if (!userId) return undefined;
+    let cancelled = false;
 
-      setLoading(true);
-      setError(null);
-      try {
-        const listingsRes = await listingsService.getListings({
-          limit: 100,
-          ownerId: currentUserId,
-          mine: true,
+    Promise.all([
+      listingsService.getListings({ limit: DASHBOARD_PRODUCT_LIMIT, ownerId: userId, mine: true, status: "ACTIVE" }),
+      ordersService.getMyOrders({ status: "PENDING", limit: 1 }),
+      ordersService.getMyOrders({ limit: 5 }),
+      barterService.getBarterRequests({ status: "PENDING" }),
+    ])
+      .then(([listings, pendingOrders, recentOrders, barter]) => {
+        if (cancelled) return;
+        setData({
+          products: pickDashboardProducts(listings, userId),
+          activeListings: readTotal(listings, "listings"),
+          ordersToHandle: readTotal(pendingOrders, "orders"),
+          offers: pickWaitingOffers(barter, userId),
+          activity: buildRecentActivity(toArray(recentOrders?.orders)),
         });
-        const scopedListings = toArray(listingsRes?.listings)
-          .filter((listing) => isOwnedByUser(listing, currentUserId))
-          .slice(0, 5)
-          .map(normalizeListingForDashboard);
-        setListings(scopedListings);
-
-        const ordersRes = await ordersService.getMyOrders({
-          limit: 10,
-        });
-        setOrders(toArray(ordersRes?.orders));
-
-        const barterRes = await barterService.getBarterRequests({
-          status: "PENDING",
-        });
-        const scopedBarterOffers = extractBarterOffers(barterRes)
-          .filter((request) => {
-            const listing = request.targetListing || request.listing || {};
-            const owner =
-              listing.owner ||
-              request.targetOwner ||
-              request.listingOwner ||
-              {};
-            return isOwnedByUser({ owner, ...listing }, currentUserId);
-          })
-          .map((request) => ({
-            id: request.id || request._id,
-            category: "Barter",
-            status: (request.status || "PENDING").toLowerCase(),
-            description:
-              request.message ||
-              request.offeredDescription ||
-              "Incoming barter request",
-            message: request.message || request.note || request.notes || "",
-            offeredDescription: request.offeredDescription || "",
-            offeredQuantity: request.offeredQuantity || 0,
-            requesterName:
-              request.requester?.fullName ||
-              request.requester?.name ||
-              request.requestedBy?.fullName ||
-              request.requestedBy?.name ||
-              request.sender?.fullName ||
-              request.sender?.name ||
-              "Unknown",
-            targetOwnerName:
-              request.targetOwner?.fullName ||
-              request.targetOwner?.name ||
-              request.listingOwner?.fullName ||
-              request.listingOwner?.name ||
-              "Unknown",
-            offeredListing:
-              request.offeredListing || request.sourceListing || null,
-            targetListing: request.targetListing || request.listing || null,
-            timeAgo: new Date(
-              request.createdAt || request.updatedAt || Date.now(),
-            ).toLocaleDateString(),
-          }));
-        setBarterOffers(scopedBarterOffers);
-
-        const recentActivity = [];
-        const recentOrders = toArray(ordersRes?.orders);
-        if (recentOrders.length > 0) {
-          recentOrders.slice(0, 2).forEach((order) => {
-            recentActivity.push({
-              id: order.id,
-              type: "order",
-              title: "Order Confirmed",
-              detail: `Order #${order.id.slice(0, 8)} - ${order.totalPrice} GHS`,
-              timeAgo: new Date(order.createdAt).toLocaleDateString(),
-            });
-          });
-        }
-        setActivity(recentActivity);
-      } catch (err) {
+        setError("");
+      })
+      .catch((err) => {
+        if (cancelled) return;
         logger.error("Failed to fetch dashboard data:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
+        setError(describeDashboardLoadError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, [userId, attempt]);
 
-    fetchDashboardData();
-  }, [user, currentUserId]);
-
-  const stats = [
-    {
-      id: "listings",
-      label: "Active Listings",
-      value: `${listings.length} Products`,
-      icon: "tag",
-    },
-    {
-      id: "orders",
-      label: "Total Orders",
-      value: `${orders.length} Orders`,
-      icon: "dollar",
-    },
-    {
-      id: "barter",
-      label: "Barter Offers",
-      value: `${barterOffers.length} Pending`,
-      icon: "repeat",
-    },
-  ];
-
-  const reviewOffer = async (id) => {
-    if (!id) return { success: false, error: "Invalid barter request." };
-
-
-    setActionNotice(null);
-    setProcessingOfferId(id);
-    try {
-      await barterService.updateBarterStatus(id, { status: "ACCEPTED" });
-      setBarterOffers((prev) => prev.filter((o) => o.id !== id));
-      setActionNotice({
-        type: "success",
-        message: "Barter request accepted successfully.",
-      });
-      return { success: true };
-    } catch (err) {
-      logger.error("Failed to accept barter offer:", err);
-      setError(err.message || "Failed to accept barter offer.");
-      setActionNotice({
-        type: "error",
-        message: err.message || "Failed to accept barter offer.",
-      });
-      return {
-        success: false,
-        error: err.message || "Failed to accept barter offer.",
-      };
-    } finally {
-      setProcessingOfferId(null);
-    }
+  const retry = () => {
+    setLoading(true);
+    setError("");
+    setAttempt((n) => n + 1);
   };
 
-  const declineOffer = async (id) => {
-    if (!id) return { success: false, error: "Invalid barter request." };
-
-
-    setActionNotice(null);
-    setProcessingOfferId(id);
+  /** Accept or reject an offer; on success it leaves the list. */
+  const updateBarterStatus = async (id, status) => {
+    setUpdating(id);
     try {
-      await barterService.updateBarterStatus(id, { status: "REJECTED" });
-      setBarterOffers((prev) => prev.filter((o) => o.id !== id));
-      setActionNotice({
-        type: "success",
-        message: "Barter request rejected successfully.",
-      });
+      await barterService.updateBarterStatus(id, { status: status.toUpperCase() });
+      setData((prev) => ({ ...prev, offers: prev.offers.filter((offer) => offer.id !== id) }));
       return { success: true };
     } catch (err) {
-      logger.error("Failed to decline barter offer:", err);
-      setError(err.message || "Failed to decline barter offer.");
-      setActionNotice({
-        type: "error",
-        message: err.message || "Failed to decline barter offer.",
-      });
-      return {
-        success: false,
-        error: err.message || "Failed to decline barter offer.",
-      };
+      logger.error("Failed to update barter offer:", err);
+      return { success: false, error: describeUpdateError(err) };
     } finally {
-      setProcessingOfferId(null);
+      setUpdating(null);
     }
   };
-
-  const clearActionNotice = () => setActionNotice(null);
 
   return {
-    user: user || { name: "User", avatarUrl: null },
-    stats,
-    products: listings,
-    barterOffers,
-    newBarterCount: barterOffers.length,
-    processingOfferId,
-    actionNotice,
-    activity,
-    reviewOffer,
-    declineOffer,
-    clearActionNotice,
+    user,
     loading,
     error,
+    retry,
+    stats: buildDashboardStats({
+      activeListings: data.activeListings,
+      ordersToHandle: data.ordersToHandle,
+      offersWaiting: data.offers.length,
+    }),
+    products: data.products,
+    offers: data.offers,
+    activity: data.activity,
+    updating,
+    updateBarterStatus,
   };
 }

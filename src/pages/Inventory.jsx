@@ -41,7 +41,6 @@ const Inventory = () => {
   const inventory = useInventory();
 
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [isSaving, setIsSaving] = useState(false);
   const [editingProductId, setEditingProductId] = useState("");
   const [publishingProductId, setPublishingProductId] = useState("");
 
@@ -73,39 +72,19 @@ const Inventory = () => {
   };
 
   const handleDelete = async (productId) => {
-    setIsSaving(true);
     try {
       await inventory.deleteProduct(productId);
       closeEditModal();
     } catch (error) {
       logger.error("Error deleting product:", error);
       toast.error("Failed to delete product. Please try again.");
-    } finally {
-      setIsSaving(false);
     }
   };
 
-  const handleSaveProduct = async (formValues) => {
-    setIsSaving(true);
-    try {
-      await inventory.updateProduct(selectedProduct.id, toListingUpdate(formValues));
-      closeEditModal();
-    } catch (error) {
-      logger.error("Error updating product:", error);
-      throw error;
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  // The editor reports failures itself and closes once everything is saved.
+  const handleSaveProduct = (values) => inventory.updateProduct(selectedProduct.id, toListingUpdate(values));
 
-  const handleUploadImages = async (files) => {
-    try {
-      await inventory.uploadProductImages(selectedProduct.id, files);
-    } catch (error) {
-      logger.error("Error uploading images:", error);
-      throw error;
-    }
-  };
+  const handleUploadImages = (files) => inventory.uploadProductImages(selectedProduct.id, files);
 
   const handlePublishDraft = async (productId) => {
     setPublishingProductId(productId);
@@ -170,7 +149,6 @@ const Inventory = () => {
             product={selectedProduct}
             onSave={handleSaveProduct}
             onUploadImages={handleUploadImages}
-            isSaving={isSaving}
           />
         )}
       </main>

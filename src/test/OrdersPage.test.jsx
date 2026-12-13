@@ -24,7 +24,7 @@ vi.mock("@/lib", () => ({
     },
 }));
 vi.mock("@/context/useAuth", () => ({ useAuth: vi.fn() }));
-vi.mock("@/components/Navbar", () => ({ default: () => null }));
+vi.mock("@/components/marketplace/navbar/MarketplaceNavbar", () => ({ default: () => null }));
 vi.mock("@/components/dashboard/DashboardNavbar", () => ({ default: () => null }));
 vi.mock("@/components/Footer", () => ({ default: () => null }));
 

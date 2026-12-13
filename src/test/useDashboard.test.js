@@ -9,102 +9,113 @@ import { listingsService, ordersService, barterService } from "@/lib";
 import { useDashboard } from "../hooks/useDashboard";
 
 vi.mock("@/lib", () => ({
-    listingsService: { getListings: vi.fn() },
-    ordersService: { getMyOrders: vi.fn() },
-    barterService: { getBarterRequests: vi.fn(), updateBarterStatus: vi.fn() },
+  listingsService: { getListings: vi.fn() },
+  ordersService: { getMyOrders: vi.fn() },
+  barterService: { getBarterRequests: vi.fn(), updateBarterStatus: vi.fn() },
 }));
 
-const FARMER = { id: "farmer-1", name: "Farmer Joe", avatarUrl: null };
-const OWNED_BY_FARMER = { owner: { id: FARMER.id } };
+const FARMER = { id: "farmer-1", fullName: "Farmer Joe" };
+const MINE = { seller: { id: FARMER.id } };
 
 const API_LISTINGS = [
-    { id: "l1", title: "Wheat Grain", quantity: 100, quantityAvailable: 80, unit: "KG", pricePerUnit: 120, ...OWNED_BY_FARMER },
-    { id: "l2", title: "Yellow Corn", quantity: 100, quantityAvailable: 50, unit: "KG", pricePerUnit: 98, ...OWNED_BY_FARMER },
-    { id: "l3", title: "Soy Beans", quantity: 100, quantityAvailable: 10, unit: "KG", pricePerUnit: 110, ...OWNED_BY_FARMER },
-    { id: "l4", title: "Someone Else's Rice", quantity: 10, quantityAvailable: 10, owner: { id: "other-farmer" } },
+  { id: "l1", title: "Wheat grain", quantity: 100, quantityAvailable: 80, unit: "KG", pricePerUnit: 120, status: "ACTIVE", ...MINE },
+  { id: "l2", title: "Yellow corn", quantity: 100, quantityAvailable: 0, unit: "KG", pricePerUnit: 98, status: "ACTIVE", ...MINE },
+  { id: "l3", title: "Paused beans", quantity: 10, quantityAvailable: 10, status: "PAUSED", ...MINE },
+  { id: "l4", title: "Someone else's rice", quantity: 10, quantityAvailable: 10, status: "ACTIVE", seller: { id: "other" } },
 ];
 
-const API_BARTER_REQUESTS = [
-    { id: "b1", status: "PENDING", message: "Trade maize for wheat", targetListing: OWNED_BY_FARMER },
-    { id: "b2", status: "PENDING", message: "Trade cassava for corn", targetListing: OWNED_BY_FARMER },
+const API_OFFERS = [
+  { id: "b1", status: "PENDING", requester: { id: "x", fullName: "Kofi" }, targetListing: { id: "l1", title: "Wheat grain", ...MINE } },
+  { id: "b2", status: "PENDING", requester: { id: "y", fullName: "Esi" }, targetListing: { id: "l2", title: "Yellow corn", ...MINE } },
 ];
 
 const renderLoadedHook = async (user = FARMER) => {
-    const wrapper = ({ children }) => createElement(AuthContext.Provider, { value: { user } }, children);
-    const hook = renderHook(() => useDashboard(), { wrapper });
-    await waitFor(() => expect(hook.result.current.loading).toBe(false));
-    return hook;
+  const wrapper = ({ children }) => createElement(AuthContext.Provider, { value: { user } }, children);
+  const hook = renderHook(() => useDashboard(), { wrapper });
+  await waitFor(() => expect(hook.result.current.loading).toBe(false));
+  return hook;
 };
 
 beforeEach(() => {
-    listingsService.getListings.mockResolvedValue({ listings: API_LISTINGS });
-    ordersService.getMyOrders.mockResolvedValue({ orders: [] });
-    barterService.getBarterRequests.mockResolvedValue({ barterRequests: API_BARTER_REQUESTS });
-    barterService.updateBarterStatus.mockResolvedValue({});
+  listingsService.getListings.mockResolvedValue({ listings: API_LISTINGS, pagination: { total: 12 } });
+  ordersService.getMyOrders.mockImplementation(({ status }) =>
+    Promise.resolve(
+      status === "PENDING"
+        ? { orders: [{ id: "o1" }], pagination: { total: 4 } }
+        : { orders: [{ id: "o9", status: "DELIVERED", totalPrice: 50, createdAt: "2026-12-01T10:00:00Z" }] },
+    ),
+  );
+  barterService.getBarterRequests.mockResolvedValue({ barterRequests: API_OFFERS });
+  barterService.updateBarterStatus.mockResolvedValue({});
 });
 
 afterEach(() => {
-    vi.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 describe("useDashboard", () => {
-    test("returns the signed-in user", async () => {
-        const { result } = await renderLoadedHook();
+  test("asks only for the farmer's active listings and pending work", async () => {
+    await renderLoadedHook();
+    expect(listingsService.getListings).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: "farmer-1", status: "ACTIVE", limit: 5 }),
+    );
+    expect(ordersService.getMyOrders).toHaveBeenCalledWith({ status: "PENDING", limit: 1 });
+    expect(barterService.getBarterRequests).toHaveBeenCalledWith({ status: "PENDING" });
+  });
 
-        expect(result.current.user.name).toBe("Farmer Joe");
+  test("keeps only the farmer's own active listings", async () => {
+    const { result } = await renderLoadedHook();
+    expect(result.current.products.map((p) => p.name)).toEqual(["Wheat grain", "Yellow corn"]);
+    expect(result.current.products[1].stockLeft.label).toBe("Sold out");
+  });
+
+  test("counts come from the server's totals, not the page it sent", async () => {
+    const { result } = await renderLoadedHook();
+    expect(result.current.stats.map((s) => [s.label, s.value])).toEqual([
+      ["Active listings", "12"],
+      ["Orders to handle", "4"],
+      ["Offers waiting", "2"],
+    ]);
+  });
+
+  test("recent orders become activity that links to each order", async () => {
+    const { result } = await renderLoadedHook();
+    expect(result.current.activity).toEqual([expect.objectContaining({ id: "o9", status: "DELIVERED", to: "/orders/o9" })]);
+  });
+
+  test("answering an offer takes it off the list", async () => {
+    const { result } = await renderLoadedHook();
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.updateBarterStatus("b1", "rejected");
     });
+    expect(outcome).toEqual({ success: true });
+    expect(barterService.updateBarterStatus).toHaveBeenCalledWith("b1", { status: "REJECTED" });
+    expect(result.current.offers.map((o) => o.id)).toEqual(["b2"]);
+    expect(result.current.stats[2].value).toBe("1");
+  });
 
-    test("returns only the listings the user owns", async () => {
-        const { result } = await renderLoadedHook();
-
-        expect(result.current.products.map((p) => p.name)).toEqual(["Wheat Grain", "Yellow Corn", "Soy Beans"]);
+  test("a failed answer keeps the offer and says why", async () => {
+    barterService.updateBarterStatus.mockRejectedValue({ status: 404 });
+    const { result } = await renderLoadedHook();
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.updateBarterStatus("b1", "accepted");
     });
+    expect(outcome.success).toBe(false);
+    expect(outcome.error).toMatch(/no longer exists/);
+    expect(result.current.offers).toHaveLength(2);
+    expect(result.current.updating).toBe(null);
+  });
 
-    test("newBarterCount equals the number of barter offers", async () => {
-        const { result } = await renderLoadedHook();
+  test("a failed load says so, and retry loads again", async () => {
+    listingsService.getListings.mockRejectedValueOnce(new Error("offline"));
+    const { result } = await renderLoadedHook();
+    expect(result.current.error).not.toBe("");
 
-        expect(result.current.newBarterCount).toBe(2);
-    });
-
-    test("returns 3 stats items", async () => {
-        const { result } = await renderLoadedHook();
-
-        expect(result.current.stats).toHaveLength(3);
-    });
-
-    test("declineOffer rejects the offer and removes it from the list", async () => {
-        const { result } = await renderLoadedHook();
-
-        await act(() => result.current.declineOffer("b1"));
-
-        expect(barterService.updateBarterStatus).toHaveBeenCalledWith("b1", { status: "REJECTED" });
-        expect(result.current.barterOffers.map((o) => o.id)).toEqual(["b2"]);
-    });
-
-    test("reviewOffer accepts the offer and removes it from the list", async () => {
-        const { result } = await renderLoadedHook();
-
-        await act(() => result.current.reviewOffer("b2"));
-
-        expect(barterService.updateBarterStatus).toHaveBeenCalledWith("b2", { status: "ACCEPTED" });
-        expect(result.current.barterOffers.map((o) => o.id)).toEqual(["b1"]);
-    });
-
-    test("declineOffer keeps the offer and reports the error when the API fails", async () => {
-        barterService.updateBarterStatus.mockRejectedValue(new Error("Server error"));
-        const { result } = await renderLoadedHook();
-
-        await act(() => result.current.declineOffer("b1"));
-
-        expect(result.current.barterOffers).toHaveLength(2);
-        expect(result.current.actionNotice).toEqual({ type: "error", message: "Server error" });
-    });
-
-    test("reports the error when loading dashboard data fails", async () => {
-        listingsService.getListings.mockRejectedValue(new Error("Network down"));
-
-        const { result } = await renderLoadedHook();
-
-        expect(result.current.error).toBe("Network down");
-    });
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe("");
+    expect(result.current.products).toHaveLength(2);
+  });
 });

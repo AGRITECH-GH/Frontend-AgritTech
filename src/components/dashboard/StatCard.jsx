@@ -1,4 +1,5 @@
-import { Tag, DollarSign, Repeat, Clock, Users } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Tag, DollarSign, Repeat, Clock, Users, Package } from "lucide-react";
 
 const iconMap = {
   tag: Tag,
@@ -6,6 +7,7 @@ const iconMap = {
   repeat: Repeat,
   clock: Clock,
   users: Users,
+  package: Package,
 };
 
 /**
@@ -36,6 +38,7 @@ const StatCard = ({
   trend,
   trendType = "neutral",
   onClick,
+  to,
 }) => {
   const Icon = iconMap[icon] ?? Tag;
 
@@ -48,7 +51,7 @@ const StatCard = ({
       />
 
       <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary">
-        <Icon className="h-5 w-5 text-white" />
+        <Icon className="h-5 w-5 text-white" aria-hidden="true" />
       </span>
 
       <div className="relative min-w-0">
@@ -62,6 +65,18 @@ const StatCard = ({
       </div>
     </>
   );
+
+  // A link reads as its label and value, so it needs no name of its own.
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="relative flex flex-1 items-center gap-4 overflow-hidden rounded-2xl bg-white px-5 py-5 text-left shadow-sm transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      >
+        {content}
+      </Link>
+    );
+  }
 
   if (onClick) {
     return (
