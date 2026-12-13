@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { listingsService } from "@/lib";
 import { useAuth } from "@/context/useAuth";
 import { validateImageFiles } from "@/lib/utils";
-import { getIdentifier, isOwnedByUser } from "@/lib/dashboardUtils";
+import { getIdentifier, isOwnedByUser } from "@/lib/entities";
 import {
   toInventoryProduct,
   applyProductUpdate,

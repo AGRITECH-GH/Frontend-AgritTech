@@ -39,10 +39,10 @@ import {
   normalizeUser,
   buildChartDataFromListings,
   buildRegionalFocusFromListings,
-  triggerCsvDownload,
   DEFAULT_CHART_DATA,
   DEFAULT_REGIONAL_FOCUS,
-} from "@/lib/dashboardUtils";
+} from "@/lib/adminDashboard";
+import { triggerCsvDownload } from "@/lib/csvDownload";
 
 // ---------------------------------------------------------------------------
 // Hook
@@ -72,10 +72,7 @@ export function useAdminDashboard() {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return users;
     return users.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q),
+      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.role.toLowerCase().includes(q),
     );
   }, [users, searchQuery]);
 
@@ -83,10 +80,7 @@ export function useAdminDashboard() {
 
   const totalUsers = filteredUsers.length;
   const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
-  const paginatedUsers = filteredUsers.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
+  const paginatedUsers = filteredUsers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,12 +90,11 @@ export function useAdminDashboard() {
       setStatsError(null);
 
       try {
-        const [statsResult, usersResult, listingsResult] =
-          await Promise.allSettled([
-            adminService.getDashboardStats(),
-            adminService.getAllUsers({ page: 1, limit: 200 }),
-            listingsService.getListings({ page: 1, limit: 200 }),
-          ]);
+        const [statsResult, usersResult, listingsResult] = await Promise.allSettled([
+          adminService.getDashboardStats(),
+          adminService.getAllUsers({ page: 1, limit: 200 }),
+          listingsService.getListings({ page: 1, limit: 200 }),
+        ]);
 
         if (cancelled) return;
 
@@ -120,15 +113,11 @@ export function useAdminDashboard() {
         }
 
         const listings =
-          listingsResult.status === "fulfilled" &&
-          Array.isArray(listingsResult.value?.listings)
+          listingsResult.status === "fulfilled" && Array.isArray(listingsResult.value?.listings)
             ? listingsResult.value.listings
             : [];
         if (listingsResult.status !== "fulfilled") {
-          logger.error(
-            "Failed to fetch listings for admin activity:",
-            listingsResult.reason,
-          );
+          logger.error("Failed to fetch listings for admin activity:", listingsResult.reason);
         }
 
         setChartData(buildChartDataFromListings(listings));
@@ -166,11 +155,7 @@ export function useAdminDashboard() {
 
   const toggleUserStatus = (id) => {
     setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id
-          ? { ...u, status: u.status === "active" ? "suspended" : "active" }
-          : u,
-      ),
+      prev.map((u) => (u.id === id ? { ...u, status: u.status === "active" ? "suspended" : "active" } : u)),
     );
   };
 
@@ -183,20 +168,10 @@ export function useAdminDashboard() {
   };
 
   const onGenerateReport = () => {
-    const reportRows = filteredUsers.map((user) => [
-      user.name,
-      user.email,
-      user.role,
-      user.status,
-      user.dateJoined,
-    ]);
+    const reportRows = filteredUsers.map((user) => [user.name, user.email, user.role, user.status, user.dateJoined]);
 
     const summaryRows = stats.map((item) => [item.label, item.value]);
-    const chartRows = chartData.map((item) => [
-      item.day,
-      item.current,
-      item.previous,
-    ]);
+    const chartRows = chartData.map((item) => [item.day, item.current, item.previous]);
 
     const regionTitle = regionalFocus?.title || "N/A";
     const regionDescription = regionalFocus?.description || "N/A";
@@ -220,11 +195,7 @@ export function useAdminDashboard() {
       ...reportRows,
     ];
 
-    triggerCsvDownload(
-      "admin_dashboard_report.csv",
-      ["Section", "Value"],
-      rows,
-    );
+    triggerCsvDownload("admin_dashboard_report.csv", ["Section", "Value"], rows);
   };
 
   const onReviewRegion = () => {

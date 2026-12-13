@@ -1,11 +1,8 @@
 import { useEffect, useState, useMemo } from "react";
 import { agentsService } from "@/lib";
 import { logger } from "@/lib/logger";
-import {
-  triggerCsvDownload,
-  normalizeFarmer,
-  normalizeFarmersList,
-} from "@/lib/dashboardUtils";
+import { triggerCsvDownload } from "@/lib/csvDownload";
+import { normalizeFarmer, normalizeFarmersList } from "@/lib/agentFarmers";
 
 const UNAVAILABLE_VALUE = "—";
 const UNAVAILABLE_NOTE = "Not available yet";
@@ -33,7 +30,6 @@ const buildStats = (farmerCount) => [
   },
 ];
 
-
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -44,8 +40,6 @@ export function useAgentDashboard() {
   const [registeringFarmer, setRegisteringFarmer] = useState(false);
   const [loadingFarmers, setLoadingFarmers] = useState(true);
   const [farmersLoadError, setFarmersLoadError] = useState("");
-
-
 
   useEffect(() => {
     let cancelled = false;
@@ -61,9 +55,7 @@ export function useAgentDashboard() {
         setFarmers(normalizeFarmersList(response));
       } catch (err) {
         if (cancelled) return;
-        setFarmersLoadError(
-          err?.message || "Unable to load your farmers right now.",
-        );
+        setFarmersLoadError(err?.message || "Unable to load your farmers right now.");
       } finally {
         if (!cancelled) {
           setLoadingFarmers(false);
@@ -83,9 +75,7 @@ export function useAgentDashboard() {
     if (!q) return farmers;
     return farmers.filter(
       (f) =>
-        f.name.toLowerCase().includes(q) ||
-        f.location.toLowerCase().includes(q) ||
-        f.status.toLowerCase().includes(q),
+        f.name.toLowerCase().includes(q) || f.location.toLowerCase().includes(q) || f.status.toLowerCase().includes(q),
     );
   }, [farmers, searchQuery]);
 
@@ -123,22 +113,13 @@ export function useAgentDashboard() {
 
     triggerCsvDownload(
       "agent_farmers_export.csv",
-      [
-        "Farmer Name",
-        "Location",
-        "Status",
-        "Registered Date",
-        "Last Activity",
-        "Total Commission",
-      ],
+      ["Farmer Name", "Location", "Status", "Registered Date", "Last Activity", "Total Commission"],
       rows,
     );
   };
 
   const onFarmerAction = (farmerId, action) => {
-    const selectedFarmer = farmers.find(
-      (farmer) => String(farmer.id) === String(farmerId),
-    );
+    const selectedFarmer = farmers.find((farmer) => String(farmer.id) === String(farmerId));
 
     if (!selectedFarmer) {
       return {
@@ -148,9 +129,7 @@ export function useAgentDashboard() {
     }
 
     if (action === "remove") {
-      setFarmers((prev) =>
-        prev.filter((farmer) => String(farmer.id) !== String(farmerId)),
-      );
+      setFarmers((prev) => prev.filter((farmer) => String(farmer.id) !== String(farmerId)));
       return {
         success: true,
         message: "Farmer removed from your current view.",

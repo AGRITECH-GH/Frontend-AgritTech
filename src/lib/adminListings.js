@@ -4,7 +4,7 @@
  * returns active listings (see BACKEND_CHANGES.md).
  */
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
-import { toNumber } from "@/lib/dashboardUtils";
+import { toNumber } from "@/lib/entities";
 import { formatListingPrice } from "@/lib/listingDetails";
 import { describePriceRangeProblem, formatUnit } from "@/lib/marketplaceListings";
 

@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "@/context/useAuth";
 import { barterService, listingsService, ordersService } from "@/lib";
 import { describeUpdateError } from "@/lib/barterProposals";
-import { getIdentifier, toArray } from "@/lib/dashboardUtils";
+import { getIdentifier, toArray } from "@/lib/entities";
 import {
   DASHBOARD_PRODUCT_LIMIT,
   buildDashboardStats,

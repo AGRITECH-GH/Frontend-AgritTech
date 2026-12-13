@@ -6,24 +6,30 @@
 import {
   buildChartDataFromListings,
   buildRegionalFocusFromListings,
-  csvEscape,
   DEFAULT_CHART_DATA,
   DEFAULT_REGIONAL_FOCUS,
   extractUsers,
   formatCurrency,
   formatInteger,
-  getIdentifier,
   getListingImageUrl,
   getWeekStart,
-  isOwnedByUser,
-  normalizeFarmer,
-  normalizeFarmersList,
   normalizeStatsPayload,
   normalizeUser,
+} from "@/lib/adminDashboard";
+import {
+  csvEscape,
+  triggerCsvDownload,
+} from "@/lib/csvDownload";
+import {
+  getIdentifier,
+  isOwnedByUser,
   toArray,
   toNumber,
-  triggerCsvDownload,
-} from "@/lib/dashboardUtils";
+} from "@/lib/entities";
+import {
+  normalizeFarmer,
+  normalizeFarmersList,
+} from "@/lib/agentFarmers";
 
 afterEach(() => {
   vi.useRealTimers();

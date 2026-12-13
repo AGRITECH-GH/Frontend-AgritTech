@@ -3,7 +3,7 @@
  * and how it describes them.
  */
 import { normalizeBarterRequests } from "@/lib/barterProposals";
-import { isOwnedByUser, toArray } from "@/lib/dashboardUtils";
+import { isOwnedByUser, toArray } from "@/lib/entities";
 import { getPrimaryListingImageUrl } from "@/lib/listingImages";
 import { describeAmount, describeListingPrice } from "@/lib/marketplaceListings";
 import { formatCurrency, getStatusMeta } from "@/lib/orderUtils";
